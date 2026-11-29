@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface CaptchaWidgetProps {
   verified: boolean;
@@ -8,106 +8,166 @@ interface CaptchaWidgetProps {
   error?: string;
 }
 
+declare global {
+  interface Window {
+    grecaptcha?: {
+      ready: (cb: () => void) => void;
+      render: (
+        container: HTMLElement,
+        parameters: {
+          sitekey: string;
+          theme?: 'light' | 'dark';
+          size?: 'normal' | 'compact';
+          callback?: (token: string) => void;
+          'expired-callback'?: () => void;
+          'error-callback'?: () => void;
+        }
+      ) => number;
+      reset: (widgetId?: number) => void;
+    };
+  }
+}
+
+const DEFAULT_TEST_SITE_KEY = '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI';
+const RECAPTCHA_SCRIPT_ID = 'google-recaptcha-v2-script';
+
 export default function CaptchaWidget({ verified, onVerify, error }: CaptchaWidgetProps) {
-  const [checking, setChecking] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const widgetIdRef = useRef<number | null>(null);
+  const onVerifyRef = useRef(onVerify);
+  const [verifying, setVerifying] = useState(false);
+  const [localError, setLocalError] = useState('');
 
-  const handleClick = () => {
-    if (verified || checking) return;
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+  }, [onVerify]);
 
-    setChecking(true);
-    // Simulate smart client-side security verification (browser environment & human interaction check)
-    setTimeout(() => {
-      setChecking(false);
-      onVerify(true);
-    }, 700);
-  };
+  useEffect(() => {
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+    const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || DEFAULT_TEST_SITE_KEY;
+
+    const renderWidget = () => {
+      if (cancelled || !containerRef.current || !window.grecaptcha?.render) return;
+      if (widgetIdRef.current !== null) return;
+
+      // Mount into a fresh inner element to avoid React StrictMode double-render collisions
+      containerRef.current.innerHTML = '';
+      const target = document.createElement('div');
+      containerRef.current.appendChild(target);
+
+      try {
+        widgetIdRef.current = window.grecaptcha.render(target, {
+          sitekey: siteKey,
+          theme: 'light',
+          callback: async (token: string) => {
+            setLocalError('');
+            setVerifying(true);
+            try {
+              const res = await fetch('/api/recaptcha/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token }),
+              });
+              const data = await res.json();
+              if (res.ok && data.success) {
+                onVerifyRef.current(true);
+              } else {
+                setLocalError(data.error || 'Verification failed. Please try again.');
+                onVerifyRef.current(false);
+                if (widgetIdRef.current !== null) {
+                  window.grecaptcha?.reset(widgetIdRef.current);
+                }
+              }
+            } catch {
+              setLocalError('Network error verifying reCAPTCHA. Please try again.');
+              onVerifyRef.current(false);
+              if (widgetIdRef.current !== null) {
+                window.grecaptcha?.reset(widgetIdRef.current);
+              }
+            } finally {
+              setVerifying(false);
+            }
+          },
+          'expired-callback': () => {
+            setLocalError('reCAPTCHA expired. Please verify again.');
+            onVerifyRef.current(false);
+          },
+          'error-callback': () => {
+            setLocalError('reCAPTCHA failed to load. Please try again.');
+            onVerifyRef.current(false);
+          },
+        });
+      } catch {
+        // Ignore if already rendered during concurrent mount
+      }
+    };
+
+    const tryInit = () => {
+      if (window.grecaptcha?.ready) {
+        window.grecaptcha.ready(renderWidget);
+        return true;
+      }
+      if (window.grecaptcha?.render) {
+        renderWidget();
+        return true;
+      }
+      return false;
+    };
+
+    if (!document.getElementById(RECAPTCHA_SCRIPT_ID)) {
+      const script = document.createElement('script');
+      script.id = RECAPTCHA_SCRIPT_ID;
+      script.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    if (!tryInit()) {
+      pollTimer = setInterval(() => {
+        if (tryInit() && pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }, 150);
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      widgetIdRef.current = null;
+    };
+  }, []);
+
+  const displayError = error || localError;
 
   return (
-    <div style={{ marginBottom: '1.25rem' }}>
+    <div style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div
-        onClick={handleClick}
+        ref={containerRef}
         style={{
-          display: 'inline-flex',
+          minHeight: '78px',
+          display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          background: '#f9fafb',
-          border: error ? '1.5px solid #ef4444' : verified ? '1.5px solid #10b981' : '1.5px solid #d1d5db',
-          borderRadius: '8px',
-          padding: '0.65rem 1rem',
-          minWidth: '280px',
-          maxWidth: '340px',
-          cursor: verified ? 'default' : 'pointer',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-          userSelect: 'none',
-          transition: 'all 0.2s ease',
+          justifyContent: 'center',
         }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* Checkbox / Spinner / Checkmark */}
-          <div
-            style={{
-              width: '26px',
-              height: '26px',
-              borderRadius: '4px',
-              border: verified ? '2px solid #10b981' : '2px solid #9ca3af',
-              background: verified ? '#10b981' : '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.25s ease',
-              flexShrink: 0,
-            }}
-          >
-            {checking ? (
-              <div
-                style={{
-                  width: '14px',
-                  height: '14px',
-                  border: '2px solid #38bdf8',
-                  borderTopColor: 'transparent',
-                  borderRadius: '50%',
-                  animation: 'spin 0.7s linear infinite',
-                }}
-              />
-            ) : verified ? (
-              <i className="fa-solid fa-check" style={{ color: '#ffffff', fontSize: '0.9rem' }}></i>
-            ) : null}
-          </div>
+      />
 
-          <span
-            style={{
-              fontSize: '0.9rem',
-              fontWeight: 600,
-              color: verified ? '#0f766e' : '#1f2937',
-            }}
-          >
-            {checking ? 'Verifying...' : verified ? "I'm not a robot" : "I'm not a robot"}
-          </span>
-        </div>
-
-        {/* Security Badge */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginLeft: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#0284c7' }}>
-            <i className="fa-solid fa-shield-halved" style={{ fontSize: '1.1rem' }}></i>
-          </div>
-          <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', marginTop: '2px' }}>FrostGuard</span>
-          <span style={{ fontSize: '0.55rem', color: '#94a3b8' }}>Privacy • Terms</span>
-        </div>
-      </div>
-
-      {error && (
-        <div style={{ color: '#dc2626', fontSize: '0.78rem', marginTop: '4px', fontWeight: 500 }}>
-          <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '4px' }}></i>
-          {error}
+      {verifying && (
+        <div style={{ color: '#0284c7', fontSize: '0.8rem', marginTop: '6px', fontWeight: 600 }}>
+          <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '5px' }}></i>
+          Verifying security token...
         </div>
       )}
 
-      <style jsx>{`
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}</style>
+      {displayError && (
+        <div style={{ color: '#dc2626', fontSize: '0.78rem', marginTop: '6px', fontWeight: 500, textAlign: 'center' }}>
+          <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '4px' }}></i>
+          {displayError}
+        </div>
+      )}
     </div>
   );
 }
