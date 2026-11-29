@@ -60,7 +60,7 @@ export default function ConfirmModal({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 10000,
+        zIndex: 200000,
         animation: 'fadeIn 0.2s ease',
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
