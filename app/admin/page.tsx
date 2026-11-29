@@ -207,6 +207,7 @@ export default function AdminDashboard() {
   const [auditEntityFilter, setAuditEntityFilter] = useState('');
   const [auditActionFilter, setAuditActionFilter] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
+  const [reportsSubTab, setReportsSubTab] = useState<'reports' | 'invoices'>('reports');
 
   // Inventory Filters
   const [invFilterType, setInvFilterType] = useState<'All' | 'AC' | 'Parts'>('All');
@@ -4051,28 +4052,6 @@ export default function AdminDashboard() {
             <li>
               <a
                 href="#"
-                onClick={(e) => { e.preventDefault(); setActiveTab('tab-invoices'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  textDecoration: 'none',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  color: activeTab === 'tab-invoices' ? '#0284c7' : '#475569',
-                  background: activeTab === 'tab-invoices' ? '#e0f2fe' : 'transparent',
-                }}
-              >
-                <i className="fa-solid fa-file-invoice" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
-                {!isAdminSidebarCollapsed && <span>Invoices</span>}
-              </a>
-            </li>
-
-            <li>
-              <a
-                href="#"
                 onClick={(e) => { e.preventDefault(); setActiveTab('tab-reports'); }}
                 style={{
                   display: 'flex',
@@ -4088,7 +4067,7 @@ export default function AdminDashboard() {
                 }}
               >
                 <i className="fa-solid fa-chart-line" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
-                {!isAdminSidebarCollapsed && <span>Sales Reports</span>}
+                {!isAdminSidebarCollapsed && <span>Sales &amp; Invoices</span>}
               </a>
             </li>
 
@@ -4147,7 +4126,8 @@ export default function AdminDashboard() {
                               activeTab === 'tab-dispatch' ? 'Dispatches' :
                                 activeTab === 'tab-maintenance' ? 'Maintenance Schedules' :
                                   activeTab === 'tab-users' ? 'Users' :
-                                    activeTab === 'tab-invoices' ? 'Invoices' : activeTab === 'tab-reports' ? 'Sales Reports' : 'Items'
+                                    activeTab === 'tab-reports' ? (reportsSubTab === 'invoices' ? 'Invoices' : 'Sales Reports') :
+                                      activeTab === 'tab-audit-logs' ? 'Audit Logs' : 'Items'
                   } by: <strong>&ldquo;{searchQuery}&rdquo;</strong>
                 </span>
               </div>
@@ -7985,72 +7965,115 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB 8: INVOICES */}
-          {activeTab === 'tab-invoices' && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '1.6rem', color: '#0f172a', fontWeight: 800 }}>Service Invoices</h2>
-                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
-                    Completed job invoices, customer payment receipts, and technician service records.
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-                  <thead>
-                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#1e293b' }}>
-                      <th style={{ padding: '0.9rem 1rem', color: '#1e293b', fontWeight: 700, fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Invoice #</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>Customer</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>Service Type</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>AC Unit</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>Technician</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>Amount</th>
-                      <th style={{ padding: '0.9rem 1rem' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredInvoices.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
-                          {searchQuery.trim()
-                            ? `No invoices found matching "${searchQuery}".`
-                            : 'No invoices generated yet.'}
-                        </td>
-                      </tr>
-                    ) : (
-                      (() => {
-                        const safeInvoicesPage = Math.min(Math.max(1, invoicesPage), Math.max(1, Math.ceil(filteredInvoices.length / ITEMS_PER_PAGE_8)));
-                        return filteredInvoices
-                          .slice((safeInvoicesPage - 1) * ITEMS_PER_PAGE_8, safeInvoicesPage * ITEMS_PER_PAGE_8)
-                          .map((inv) => (
-                            <tr key={inv.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a' }}>{inv.invoiceNo}</td>
-                              <td style={{ padding: '0.8rem 1rem' }}>{inv.customerName}</td>
-                              <td style={{ padding: '0.8rem 1rem', color: '#0284c7', fontWeight: 600 }}>{inv.serviceType}</td>
-                              <td style={{ padding: '0.8rem 1rem' }}>{inv.acUnit}</td>
-                              <td style={{ padding: '0.8rem 1rem' }}>{inv.technicianName}</td>
-                              <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a' }}>₱{inv.amount.toLocaleString()}</td>
-                              <td style={{ padding: '0.8rem 1rem' }}>
-                                <span style={{ background: '#dcfce7', color: '#16a34a', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700 }}>
-                                  {inv.status}
-                                </span>
-                              </td>
-                            </tr>
-                          ));
-                      })()
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              {renderTablePagination(invoicesPage, filteredInvoices.length, setInvoicesPage, 8)}
-            </div>
-          )}
-
-          {/* TAB 9: SALES & SERVICE REPORTS (How many Unit sold?, How many unit cleaned?, How many unit repaired?, How many unit spare parts purchased?) */}
+          {/* TAB 8: COMBINED SALES & SERVICE REPORTS + SERVICE INVOICES */}
           {activeTab === 'tab-reports' && (
             <div>
+              {/* Sub-tab Switcher */}
+              <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setReportsSubTab('reports')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '0.65rem 1.15rem',
+                    borderRadius: '10px',
+                    border: reportsSubTab === 'reports' ? '1.5px solid #0284c7' : '1.5px solid #e2e8f0',
+                    background: reportsSubTab === 'reports' ? '#e0f2fe' : '#ffffff',
+                    color: reportsSubTab === 'reports' ? '#0284c7' : '#475569',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <i className="fa-solid fa-chart-pie"></i>
+                  Sales &amp; Service Reports
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportsSubTab('invoices')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '0.65rem 1.15rem',
+                    borderRadius: '10px',
+                    border: reportsSubTab === 'invoices' ? '1.5px solid #0284c7' : '1.5px solid #e2e8f0',
+                    background: reportsSubTab === 'invoices' ? '#e0f2fe' : '#ffffff',
+                    color: reportsSubTab === 'invoices' ? '#0284c7' : '#475569',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <i className="fa-solid fa-file-invoice"></i>
+                  Service Invoices ({filteredInvoices.length})
+                </button>
+              </div>
+
+              {reportsSubTab === 'invoices' ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: '1.6rem', color: '#0f172a', fontWeight: 800 }}>Service Invoices</h2>
+                      <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                        Completed job invoices, customer payment receipts, and technician service records.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
+                      <thead>
+                        <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#1e293b' }}>
+                          <th style={{ padding: '0.9rem 1rem', color: '#1e293b', fontWeight: 700, fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Invoice #</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>Customer</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>Service Type</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>AC Unit</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>Technician</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>Amount</th>
+                          <th style={{ padding: '0.9rem 1rem' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredInvoices.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                              {searchQuery.trim()
+                                ? `No invoices found matching "${searchQuery}".`
+                                : 'No invoices generated yet.'}
+                            </td>
+                          </tr>
+                        ) : (
+                          (() => {
+                            const safeInvoicesPage = Math.min(Math.max(1, invoicesPage), Math.max(1, Math.ceil(filteredInvoices.length / ITEMS_PER_PAGE_8)));
+                            return filteredInvoices
+                              .slice((safeInvoicesPage - 1) * ITEMS_PER_PAGE_8, safeInvoicesPage * ITEMS_PER_PAGE_8)
+                              .map((inv) => (
+                                <tr key={inv.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                  <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a' }}>{inv.invoiceNo}</td>
+                                  <td style={{ padding: '0.8rem 1rem' }}>{inv.customerName}</td>
+                                  <td style={{ padding: '0.8rem 1rem', color: '#0284c7', fontWeight: 600 }}>{inv.serviceType}</td>
+                                  <td style={{ padding: '0.8rem 1rem' }}>{inv.acUnit}</td>
+                                  <td style={{ padding: '0.8rem 1rem' }}>{inv.technicianName}</td>
+                                  <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a' }}>₱{inv.amount.toLocaleString()}</td>
+                                  <td style={{ padding: '0.8rem 1rem' }}>
+                                    <span style={{ background: '#dcfce7', color: '#16a34a', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700 }}>
+                                      {inv.status}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ));
+                          })()
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {renderTablePagination(invoicesPage, filteredInvoices.length, setInvoicesPage, 8)}
+                </div>
+              ) : (
+                <div>
               {/* Header & Controls */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
                 <div>
@@ -8712,6 +8735,8 @@ export default function AdminDashboard() {
                     </table>
                   </div>
                 </div>
+              )}
+            </div>
               )}
             </div>
           )}
