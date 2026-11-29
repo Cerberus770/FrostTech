@@ -51,6 +51,22 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
     const loggedIn = sessionStorage.getItem('isLoggedIn') === 'true';
     setIsLoggedIn(loggedIn);
 
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+      .then((authData) => {
+        if (authData?.authenticated && authData?.user) {
+          setIsLoggedIn(true);
+          sessionStorage.setItem('isLoggedIn', 'true');
+          sessionStorage.setItem('userId', authData.user.id);
+          sessionStorage.setItem('userName', `${authData.user.firstName} ${authData.user.lastName}`.trim());
+          sessionStorage.setItem('userEmail', authData.user.email);
+          sessionStorage.setItem('userRole', authData.user.role);
+        } else if (!loggedIn) {
+          setIsLoggedIn(false);
+        }
+      })
+      .catch(() => {});
+
     // Fetch user status notifications if logged in
     const userId = sessionStorage.getItem('userId');
     if (loggedIn && userId) {
@@ -263,193 +279,193 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
       )}
 
       <div className="header-icons" style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-        {/* Customer Feedback Button */}
-        <Link
-          href="/feedback"
-          id="header-feedback-btn"
-          title="Customer Feedback & Technician Proofs"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            color: '#ffffff',
-            textDecoration: 'none',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            background: 'rgba(255,255,255,0.18)',
-            border: '1px solid rgba(255,255,255,0.3)',
-            borderRadius: '999px',
-            padding: '0.45rem 0.85rem',
-            transition: 'all 0.2s',
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.3)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.18)'; }}
-        >
-          <i className="fa-solid fa-comments" style={{ color: '#93c5fd', fontSize: '0.85rem' }}></i>
-          <span>Feedback</span>
-        </Link>
-
-        {/* Cart Icon */}
-        <Link
-          href="/cart"
-          id="header-cart-btn"
-          title="My Cart"
-          style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '42px',
-            height: '42px',
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.15)',
-            color: '#ffffff',
-            textDecoration: 'none',
-            fontSize: '1.15rem',
-            transition: 'all 0.2s',
-            border: '1px solid rgba(255,255,255,0.25)',
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
-        >
-          <i className="fa-solid fa-cart-shopping"></i>
-          {cartCount > 0 && (
-            <span
-              id="cart-badge-count"
+        {isLoggedIn ? (
+          <>
+            {/* Cart Icon */}
+            <Link
+              href="/cart"
+              id="header-cart-btn"
+              title="My Cart"
               style={{
-                position: 'absolute',
-                top: '-4px',
-                right: '-4px',
-                background: '#ef4444',
-                color: 'white',
-                borderRadius: '999px',
-                minWidth: '20px',
-                height: '20px',
-                padding: '0 5px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
+                position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 2px 4px rgba(239, 68, 68, 0.4)',
+                width: '42px',
+                height: '42px',
+                borderRadius: '50%',
+                background: 'rgba(255,255,255,0.15)',
+                color: '#ffffff',
+                textDecoration: 'none',
+                fontSize: '1.15rem',
+                transition: 'all 0.2s',
+                border: '1px solid rgba(255,255,255,0.25)',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
             >
-              {cartCount}
-            </span>
-          )}
-        </Link>
+              <i className="fa-solid fa-cart-shopping"></i>
+              {cartCount > 0 && (
+                <span
+                  id="cart-badge-count"
+                  style={{
+                    position: 'absolute',
+                    top: '-4px',
+                    right: '-4px',
+                    background: '#ef4444',
+                    color: 'white',
+                    borderRadius: '999px',
+                    minWidth: '20px',
+                    height: '20px',
+                    padding: '0 5px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 4px rgba(239, 68, 68, 0.4)',
+                  }}
+                >
+                  {cartCount}
+                </span>
+              )}
+            </Link>
 
-        {/* Notification Icon */}
-        <div style={{ position: 'relative' }} ref={notifRef}>
-          <button
-            id="header-notif-btn"
-            title="Order Updates & Notifications"
-            onClick={() => setNotifOpen(!notifOpen)}
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '42px',
-              height: '42px',
-              borderRadius: '50%',
-              background: notifOpen ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.15)',
-              color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.25)',
-              fontSize: '1.15rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-            }}
-          >
-            <i className="fa-regular fa-bell"></i>
-            {notifications.length > 0 && (
-              <span
+            {/* Notification Icon */}
+            <div style={{ position: 'relative' }} ref={notifRef}>
+              <button
+                id="header-notif-btn"
+                title="Order Updates & Notifications"
+                onClick={() => setNotifOpen(!notifOpen)}
                 style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-4px',
-                  background: '#0284c7',
-                  color: 'white',
-                  borderRadius: '999px',
-                  minWidth: '19px',
-                  height: '19px',
-                  padding: '0 4px',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '50%',
+                  background: notifOpen ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.15)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  fontSize: '1.15rem',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
                 }}
               >
-                {notifications.length}
-              </span>
-            )}
-          </button>
+                <i className="fa-regular fa-bell"></i>
+                {notifications.length > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-4px',
+                      right: '-4px',
+                      background: '#0284c7',
+                      color: 'white',
+                      borderRadius: '999px',
+                      minWidth: '19px',
+                      height: '19px',
+                      padding: '0 4px',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {notifications.length}
+                  </span>
+                )}
+              </button>
 
-          {/* Notifications Dropdown */}
-          {notifOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: '50px',
-                right: 0,
-                width: '340px',
-                maxHeight: '420px',
-                overflowY: 'auto',
-                background: '#ffffff',
-                borderRadius: '16px',
-                boxShadow: '0 20px 40px -10px rgba(15, 23, 42, 0.2)',
-                border: '1px solid #e2e8f0',
-                padding: '0.8rem',
-                zIndex: 200,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.6rem', borderBottom: '1px solid #e2e8f0', marginBottom: '0.6rem' }}>
-                <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
-                  <i className="fa-solid fa-bell" style={{ color: '#0284c7', marginRight: '6px' }}></i> AC Order Updates
-                </span>
-                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{notifications.length} updates</span>
-              </div>
+              {/* Notifications Dropdown */}
+              {notifOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '50px',
+                    right: 0,
+                    width: '340px',
+                    maxHeight: '420px',
+                    overflowY: 'auto',
+                    background: '#ffffff',
+                    borderRadius: '16px',
+                    boxShadow: '0 20px 40px -10px rgba(15, 23, 42, 0.2)',
+                    border: '1px solid #e2e8f0',
+                    padding: '0.8rem',
+                    zIndex: 200,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.6rem', borderBottom: '1px solid #e2e8f0', marginBottom: '0.6rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
+                      <i className="fa-solid fa-bell" style={{ color: '#0284c7', marginRight: '6px' }}></i> AC Order Updates
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{notifications.length} updates</span>
+                  </div>
 
-              {notifications.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem', color: '#64748b' }}>
-                  <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.8rem', color: '#cbd5e1', marginBottom: '0.5rem', display: 'block' }}></i>
-                  <p style={{ fontSize: '0.85rem', margin: 0 }}>No new notifications at this time.</p>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {notifications.map((n) => (
-                    <Link
-                      key={n.id}
-                      href={n.link || '/profile'}
-                      onClick={() => setNotifOpen(false)}
-                      style={{
-                        display: 'block',
-                        textDecoration: 'none',
-                        background: n.type === 'warning' ? '#fffbeb' : '#f8fafc',
-                        border: n.type === 'warning' ? '1px solid #fde68a' : '1px solid #e2e8f0',
-                        borderRadius: '10px',
-                        padding: '0.65rem 0.8rem',
-                        transition: 'background 0.2s',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '3px' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: n.type === 'warning' ? '#b45309' : '#0284c7' }}>
-                          {n.type === 'warning' && <i className="fa-solid fa-clock" style={{ marginRight: '5px' }}></i>}
-                          {n.title}
-                        </span>
-                        <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{n.time}</span>
-                      </div>
-                      <p style={{ margin: 0, fontSize: '0.78rem', color: '#334155', lineHeight: 1.35 }}>
-                        {n.message}
-                      </p>
-                    </Link>
-                  ))}
+                  {notifications.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem', color: '#64748b' }}>
+                      <i className="fa-regular fa-bell-slash" style={{ fontSize: '1.8rem', color: '#cbd5e1', marginBottom: '0.5rem', display: 'block' }}></i>
+                      <p style={{ fontSize: '0.85rem', margin: 0 }}>No new notifications at this time.</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {notifications.map((n) => (
+                        <Link
+                          key={n.id}
+                          href={n.link || '/profile'}
+                          onClick={() => setNotifOpen(false)}
+                          style={{
+                            display: 'block',
+                            textDecoration: 'none',
+                            background: n.type === 'warning' ? '#fffbeb' : '#f8fafc',
+                            border: n.type === 'warning' ? '1px solid #fde68a' : '1px solid #e2e8f0',
+                            borderRadius: '10px',
+                            padding: '0.65rem 0.8rem',
+                            transition: 'background 0.2s',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '3px' }}>
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: n.type === 'warning' ? '#b45309' : '#0284c7' }}>
+                              {n.type === 'warning' && <i className="fa-solid fa-clock" style={{ marginRight: '5px' }}></i>}
+                              {n.title}
+                            </span>
+                            <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{n.time}</span>
+                          </div>
+                          <p style={{ margin: 0, fontSize: '0.78rem', color: '#334155', lineHeight: 1.35 }}>
+                            {n.message}
+                          </p>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <Link
+            href="/login"
+            id="header-login-btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              color: '#072a6b',
+              background: '#ffffff',
+              textDecoration: 'none',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              borderRadius: '999px',
+              padding: '0.5rem 1.15rem',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+              transition: 'all 0.2s',
+            }}
+          >
+            <i className="fa-solid fa-right-to-bracket"></i>
+            <span>Log In</span>
+          </Link>
+        )}
 
         {/* Kebab / User Menu */}
         <div className="kebab-menu" ref={menuRef}>
