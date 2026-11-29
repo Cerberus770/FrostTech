@@ -449,6 +449,7 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
             id="header-login-btn"
             style={{
               display: 'inline-flex',
+              flexDirection: 'row',
               alignItems: 'center',
               gap: '7px',
               color: '#072a6b',
@@ -458,16 +459,19 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
               fontWeight: 700,
               borderRadius: '999px',
               padding: '0.5rem 1.15rem',
+              whiteSpace: 'nowrap',
+              opacity: 1,
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
               transition: 'all 0.2s',
             }}
           >
-            <i className="fa-solid fa-right-to-bracket"></i>
+            <i className="fa-solid fa-right-to-bracket" style={{ fontSize: '0.95rem' }}></i>
             <span>Log In</span>
           </Link>
         )}
 
         {/* Kebab / User Menu */}
+        {isLoggedIn && (
         <div className="kebab-menu" ref={menuRef}>
           <button
             className="kebab-btn"
@@ -612,6 +616,7 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
             )}
           </div>
         </div>
+        )}
       </div>
     </header>
   );

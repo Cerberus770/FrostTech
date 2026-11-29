@@ -170,12 +170,6 @@ export default function LoginPage() {
           <input type="text" placeholder="Search for air conditioners, brands..." />
           <button type="submit"><i className="fa-solid fa-magnifying-glass"></i></button>
         </form>
-
-        <div className="header-icons">
-          <Link href="/feedback"><i className="fa-solid fa-comments"></i> Feedback</Link>
-          <Link href="/login"><i className="fa-solid fa-user"></i> Account</Link>
-          <Link href="/cart"><i className="fa-solid fa-cart-shopping"></i> Cart (0)</Link>
-        </div>
       </header>
 
       <section className="login-section">
