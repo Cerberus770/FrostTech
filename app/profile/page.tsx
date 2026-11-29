@@ -48,6 +48,7 @@ export default function ProfilePage() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // User state
+  const [authChecked, setAuthChecked] = useState(false);
   const [userId, setUserId] = useState('');
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
@@ -249,66 +250,92 @@ export default function ProfilePage() {
       }
     }
 
-    if (sessionStorage.getItem('isLoggedIn') !== 'true') {
-      router.push('/login');
-      return;
-    }
+    let cancelled = false;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+      .then((data) => {
+        if (cancelled) return;
+        if (!data?.authenticated || !data?.user) {
+          sessionStorage.clear();
+          router.replace('/login');
+          return;
+        }
+        if (data.user.role === 'ADMIN') {
+          router.replace('/admin');
+          return;
+        }
+        if (data.user.role === 'TECHNICIAN') {
+          router.replace('/technician');
+          return;
+        }
 
-    const currentUid = sessionStorage.getItem('userId') || '';
-    setUserId(currentUid);
-    const storedName = sessionStorage.getItem('userName') || 'Valued Customer';
-    setUserName(storedName);
-    setUserEmail(sessionStorage.getItem('userEmail') || 'customer@frosttech.com');
-    setEditFirstName(storedName.split(' ')[0] || '');
-    setEditLastName(storedName.split(' ').slice(1).join(' ') || '');
+        const currentUid = data.user.id;
+        const storedName = `${data.user.firstName} ${data.user.lastName}`.trim() || 'Valued Customer';
+        sessionStorage.setItem('isLoggedIn', 'true');
+        sessionStorage.setItem('isCustomer', 'true');
+        sessionStorage.setItem('userId', currentUid);
+        sessionStorage.setItem('userName', storedName);
+        sessionStorage.setItem('userEmail', data.user.email);
+        sessionStorage.setItem('userRole', data.user.role);
 
-    if (currentUid) {
-      fetch(`/api/orders?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setOrders(data); })
-        .catch(console.error);
+        setUserId(currentUid);
+        setUserName(storedName);
+        setUserEmail(data.user.email || 'customer@frosttech.com');
+        setEditFirstName(storedName.split(' ')[0] || '');
+        setEditLastName(storedName.split(' ').slice(1).join(' ') || '');
+        setAuthChecked(true);
 
-      fetch(`/api/registered-acs?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setRegisteredACs(data); })
-        .catch(console.error);
+        if (currentUid) {
+          fetch(`/api/orders?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setOrders(data); })
+            .catch(console.error);
 
-      fetch(`/api/dispatch?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setDispatch(data); })
-        .catch(console.error);
+          fetch(`/api/registered-acs?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setRegisteredACs(data); })
+            .catch(console.error);
 
-      fetch(`/api/maintenance?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setMaintenance(data); })
-        .catch(console.error);
+          fetch(`/api/dispatch?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setDispatch(data); })
+            .catch(console.error);
 
-      fetch(`/api/installments?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setInstallments(data); })
-        .catch(console.error);
+          fetch(`/api/maintenance?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setMaintenance(data); })
+            .catch(console.error);
 
-      fetch(`/api/addresses?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => { if (Array.isArray(data)) setSavedAddresses(data); })
-        .catch(console.error);
+          fetch(`/api/installments?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setInstallments(data); })
+            .catch(console.error);
 
-      fetch(`/api/users/customers`)
-        .then((r) => r.json())
-        .then((customers: any[]) => {
-          const me = customers.find((c: any) => c.id === currentUid);
-          if (me && me.phone && me.phone !== 'N/A') {
-            setUserPhone(me.phone);
-            setEditPhone(me.phone);
-          }
-        })
-        .catch(console.error);
+          fetch(`/api/addresses?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => { if (Array.isArray(data)) setSavedAddresses(data); })
+            .catch(console.error);
 
-      fetch(`/api/user/status?userId=${currentUid}`)
-        .then((r) => r.json())
-        .then((data) => setIsNewCustomer(data.isNewCustomer))
-        .catch(console.error);
-    }
+          fetch(`/api/users/customers`)
+            .then((r) => r.json())
+            .then((customers: any[]) => {
+              const me = Array.isArray(customers) ? customers.find((c: any) => c.id === currentUid) : null;
+              if (me && me.phone && me.phone !== 'N/A') {
+                setUserPhone(me.phone);
+                setEditPhone(me.phone);
+              }
+            })
+            .catch(console.error);
+
+          fetch(`/api/user/status?userId=${currentUid}`)
+            .then((r) => r.json())
+            .then((data) => setIsNewCustomer(data.isNewCustomer))
+            .catch(console.error);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login');
+      });
 
     const handleUrlSearch = () => {
       if (typeof window !== 'undefined') {
@@ -928,6 +955,17 @@ export default function ProfilePage() {
       showAlert({ title: 'Error', message: 'Error updating password', type: 'error' });
     }
   };
+
+  if (!authChecked) {
+    return (
+      <>
+        <Header />
+        <div style={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#052e80', fontWeight: 700 }}>
+          Verifying your account...
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

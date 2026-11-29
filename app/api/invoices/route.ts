@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { requireAuth } from '@/lib/auth';
 
 const prisma = new PrismaClient();
 
-// GET all invoices
-export async function GET() {
+// GET all invoices (ADMIN or TECHNICIAN)
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const invoices = await prisma.invoice.findMany({
       orderBy: { createdAt: 'desc' }
     });
@@ -19,6 +23,9 @@ export async function GET() {
 // POST a new invoice
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const body = await req.json();
     
     // Generate invoice number
@@ -109,6 +116,9 @@ export async function POST(req: NextRequest) {
 // PATCH - update invoice status
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const body = await req.json();
     const invoice = await prisma.invoice.update({
       where: { id: body.id },

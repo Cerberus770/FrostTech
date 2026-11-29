@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
+import { requireAuth } from '@/lib/auth';
 
 let schemaChecked = false;
 
@@ -37,12 +38,16 @@ async function ensureInstallmentsSchema() {
 // GET /api/installments
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureInstallmentsSchema();
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
+    const filterUserId = auth.user.role === 'CUSTOMER' ? auth.user.id : requestedUserId;
 
     const installments = await prisma.installment.findMany({
-      where: userId ? { userId } : {},
+      where: filterUserId ? { userId: filterUserId } : {},
       include: {
         user: {
           select: {
@@ -66,9 +71,13 @@ export async function GET(request: NextRequest) {
 // POST /api/installments - Create new installment application
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureInstallmentsSchema();
     const body = await request.json();
-    const installment = await prisma.installment.create({ data: body });
+    const targetUserId = auth.user.role === 'ADMIN' && body.userId ? body.userId : auth.user.id;
+    const installment = await prisma.installment.create({ data: { ...body, userId: targetUserId } });
     return NextResponse.json(installment, { status: 201 });
   } catch (error) {
     console.error('Installment create error:', error);
@@ -79,12 +88,22 @@ export async function POST(request: NextRequest) {
 // PATCH /api/installments - Update status, CI details, or payment tracking
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureInstallmentsSchema();
     const body = await request.json();
     const { id, customSms, customerPhone, ...data } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Missing installment ID' }, { status: 400 });
+    }
+
+    if (auth.user.role === 'CUSTOMER') {
+      const existing = await prisma.installment.findUnique({ where: { id }, select: { userId: true } });
+      if (!existing || existing.userId !== auth.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     let installment: any;

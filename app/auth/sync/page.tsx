@@ -22,10 +22,14 @@ export default function SyncAuth() {
         const user = JSON.parse(authData);
 
         // Populate sessionStorage
+        sessionStorage.setItem('isLoggedIn', 'true');
         sessionStorage.setItem('userId', user.id);
         sessionStorage.setItem('userRole', user.role);
         sessionStorage.setItem('userName', `${user.firstName} ${user.lastName}`);
         sessionStorage.setItem('userEmail', user.email);
+        if (user.role === 'ADMIN') sessionStorage.setItem('isAdmin', 'true');
+        else if (user.role === 'TECHNICIAN') sessionStorage.setItem('isTech', 'true');
+        else sessionStorage.setItem('isCustomer', 'true');
 
         // Clear the temporary cookie
         document.cookie = 'google_auth_data=; path=/; max-age=0';

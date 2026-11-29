@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { setSessionCookie, requireAuth } from '@/lib/auth';
 
 // POST /api/auth/login
 export async function POST(request: NextRequest) {
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
+      const requestedRole = role === 'TECHNICIAN' ? 'TECHNICIAN' : 'CUSTOMER';
       const user = await prisma.user.create({
         data: {
           email,
@@ -25,8 +27,8 @@ export async function POST(request: NextRequest) {
           firstName,
           lastName,
           phone: phone || null,
-          role: role || 'CUSTOMER',
-          techRank: role === 'TECHNICIAN' ? 'Pending' : 'Tech',
+          role: requestedRole,
+          techRank: requestedRole === 'TECHNICIAN' ? 'Pending' : 'Tech',
         },
       });
 
@@ -34,13 +36,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Your technician account is pending admin approval.' }, { status: 403 });
       }
 
-      return NextResponse.json({
+      const sessionPayload = {
         id: user.id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
-      });
+      };
+      return setSessionCookie(NextResponse.json(sessionPayload), sessionPayload);
     }
 
     // --- LOGIN ---
@@ -62,13 +65,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Your technician account is pending admin approval.' }, { status: 403 });
     }
 
-    return NextResponse.json({
+    const sessionPayload = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
-    });
+    };
+    return setSessionCookie(NextResponse.json(sessionPayload), sessionPayload);
   } catch (error: unknown) {
     console.error('Auth error:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';
@@ -79,11 +83,18 @@ export async function POST(request: NextRequest) {
 // PATCH /api/auth
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { userId, currentPassword, newPassword } = body;
 
     if (!userId || !currentPassword || !newPassword) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    if (auth.user.role !== 'ADMIN' && auth.user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const user = await prisma.user.findUnique({ where: { id: userId } });

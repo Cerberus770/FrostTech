@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
+import { requireAuth } from '@/lib/auth';
 
 // Helper: infer appropriate horsepower for dispatch items if missing
 function inferHorsepower(itemStr?: string | null, notes?: string | null, type?: string | null): string {
@@ -35,11 +36,15 @@ function inferHorsepower(itemStr?: string | null, notes?: string | null, type?: 
 // GET /api/dispatch
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
+    const filterUserId = auth.user.role === 'CUSTOMER' ? auth.user.id : requestedUserId;
 
     const items = await prisma.dispatchItem.findMany({
-      where: userId ? { customerId: userId } : undefined,
+      where: filterUserId ? { customerId: filterUserId } : undefined,
       include: { technicians: { select: { id: true, firstName: true, lastName: true } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -67,9 +72,15 @@ export async function GET(request: NextRequest) {
 // POST /api/dispatch - Create new dispatch entry
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { technicianIds, ...data } = body;
     const createData: any = { ...data };
+    if (auth.user.role === 'CUSTOMER') {
+      createData.customerId = auth.user.id;
+    }
     
     // Ensure horsepower is always populated
     if (!createData.horsepower || !createData.horsepower.trim()) {
@@ -109,6 +120,9 @@ export async function POST(request: NextRequest) {
 // PATCH /api/dispatch - Update dispatch (assign tech, update status)
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, technicianIds, ...data } = body;
     

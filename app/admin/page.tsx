@@ -188,6 +188,7 @@ export default function AdminDashboard() {
   const [adminMobileOpen, setAdminMobileOpen] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Data states
@@ -458,23 +459,58 @@ export default function AdminDashboard() {
   const [invoicesPage, setInvoicesPage] = useState(1);
 
   useEffect(() => {
-    setIsLoggedIn(sessionStorage.getItem('isAdmin') === 'true' || sessionStorage.getItem('isLoggedIn') === 'true');
+    let cancelled = false;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+      .then((data) => {
+        if (cancelled) return;
+        if (!data?.authenticated || !data?.user) {
+          sessionStorage.clear();
+          router.replace('/login');
+          return;
+        }
+        if (data.user.role !== 'ADMIN') {
+          if (data.user.role === 'TECHNICIAN') {
+            router.replace('/technician');
+          } else {
+            router.replace('/profile');
+          }
+          return;
+        }
 
-    // Fetch initial datasets
-    fetch('/api/inventory').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInventory(data); }).catch(console.error);
-    fetch('/api/orders').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setOrders(data); }).catch(console.error);
-    fetch('/api/installments').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallments(data); }).catch(console.error);
-    fetch('/api/installment-proofs').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallmentProofs(data); }).catch(console.error);
-    fetch('/api/dispatch').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setDispatch(data); }).catch(console.error);
-    fetch('/api/maintenance').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setMaintenance(data); }).catch(console.error);
-    fetch('/api/users/technicians').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setTechnicians(data); }).catch(console.error);
-    fetch('/api/users').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setAllUsers(data); }).catch(console.error);
-    fetch('/api/invoices').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInvoices(data); }).catch(console.error);
-    fetch('/api/cart?admin=true').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setAdminCartItems(data); }).catch(console.error);
-  }, []);
+        sessionStorage.setItem('isLoggedIn', 'true');
+        sessionStorage.setItem('isAdmin', 'true');
+        sessionStorage.setItem('userId', data.user.id);
+        sessionStorage.setItem('userEmail', data.user.email);
+        sessionStorage.setItem('userName', `${data.user.firstName} ${data.user.lastName}`);
+        sessionStorage.setItem('userRole', data.user.role);
+        setIsLoggedIn(true);
+        setAuthChecked(true);
 
-  const handleLogout = (e: React.MouseEvent) => {
+        // Fetch initial datasets
+        fetch('/api/inventory').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInventory(data); }).catch(console.error);
+        fetch('/api/orders').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setOrders(data); }).catch(console.error);
+        fetch('/api/installments').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallments(data); }).catch(console.error);
+        fetch('/api/installment-proofs').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallmentProofs(data); }).catch(console.error);
+        fetch('/api/dispatch').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setDispatch(data); }).catch(console.error);
+        fetch('/api/maintenance').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setMaintenance(data); }).catch(console.error);
+        fetch('/api/users/technicians').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setTechnicians(data); }).catch(console.error);
+        fetch('/api/users').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setAllUsers(data); }).catch(console.error);
+        fetch('/api/invoices').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInvoices(data); }).catch(console.error);
+        fetch('/api/cart?admin=true').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setAdminCartItems(data); }).catch(console.error);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     sessionStorage.clear();
     router.push('/login');
   };
@@ -3304,6 +3340,14 @@ export default function AdminDashboard() {
     (currentDispatchPage - 1) * DISPATCH_PER_PAGE,
     currentDispatchPage * DISPATCH_PER_PAGE
   );
+
+  if (!authChecked) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', color: '#052e80', fontWeight: 700, fontSize: '1rem' }}>
+        Verifying administrator access...
+      </div>
+    );
+  }
 
   return (
     <>

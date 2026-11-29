@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
+import { requireAuth } from '@/lib/auth';
 
 // GET /api/orders
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
+    const filterUserId = auth.user.role === 'CUSTOMER' ? auth.user.id : requestedUserId;
 
     const orders = await prisma.order.findMany({
-      where: userId ? { userId } : {},
+      where: filterUserId ? { userId: filterUserId } : {},
       include: { user: { select: { firstName: true, lastName: true, email: true, phone: true } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -23,12 +28,17 @@ export async function GET(request: NextRequest) {
 // POST /api/orders - Create new order
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const hasDownpayment = !!(body.downpaymentProof || body.hasDownpayment);
+    const targetUserId = auth.user.role === 'ADMIN' && body.userId ? body.userId : auth.user.id;
     
     const order = await prisma.order.create({
       data: {
         ...body,
+        userId: targetUserId,
         hasDownpayment,
         notice3Days: body.notice3Days ?? false,
         notice3DaysAt: body.notice3Days ? new Date() : null,
@@ -44,8 +54,18 @@ export async function POST(request: NextRequest) {
 // PATCH /api/orders - Update order status, notice, or details
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, ...data } = body;
+
+    if (auth.user.role === 'CUSTOMER') {
+      const existing = await prisma.order.findUnique({ where: { id }, select: { userId: true } });
+      if (!existing || existing.userId !== auth.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
 
     // If starting 3-day notice, stamp the timestamp
     if (data.notice3Days && !data.notice3DaysAt) {

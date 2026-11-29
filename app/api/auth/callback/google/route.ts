@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { setSessionCookie } from '@/lib/auth';
 
 // Direct Google OAuth2 - Step 2: Handle callback from Google
 export async function GET(request: NextRequest) {
@@ -66,14 +67,16 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Set a temporary cookie with user data that the sync page will read
-    const userData = JSON.stringify({
+    const sessionPayload = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
-    });
+    };
+
+    // Set a temporary cookie with user data that the sync page will read
+    const userData = JSON.stringify(sessionPayload);
 
     const response = NextResponse.redirect(new URL('/auth/sync', request.url));
     response.cookies.set('google_auth_data', userData, {
@@ -83,7 +86,7 @@ export async function GET(request: NextRequest) {
       sameSite: 'lax',
     });
 
-    return response;
+    return setSessionCookie(response, sessionPayload);
   } catch (err) {
     console.error('Google OAuth callback error:', err);
     return NextResponse.redirect(new URL('/login?error=callback_failed', request.url));

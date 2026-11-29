@@ -1,9 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const technicians = await prisma.user.findMany({
       where: { role: Role.TECHNICIAN },
       select: { id: true, firstName: true, lastName: true, techRank: true, permissions: true },
@@ -16,8 +20,11 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: Request) {
+export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const { techRank } = await request.json();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 // Self-healing schema migration
 let schemaChecked = false;
@@ -17,12 +18,16 @@ async function ensureSchema() {
 // GET /api/maintenance
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureSchema();
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
+    const filterUserId = auth.user.role === 'CUSTOMER' ? auth.user.id : requestedUserId;
 
     const schedules = await prisma.maintenanceSchedule.findMany({
-      where: userId ? { customerId: userId } : {},
+      where: filterUserId ? { customerId: filterUserId } : {},
       include: {
         customer: {
           select: {
@@ -111,10 +116,13 @@ export async function GET(request: NextRequest) {
 // POST /api/maintenance - Create new maintenance schedule
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     
     // Ensure customerId points to a valid user in database
-    let customerId = body.customerId;
+    let customerId = auth.user.role === 'CUSTOMER' ? auth.user.id : body.customerId;
     if (customerId) {
       const userExists = await prisma.user.findUnique({ where: { id: customerId } });
       if (!userExists) {
@@ -158,6 +166,9 @@ export async function POST(request: NextRequest) {
 // PATCH /api/maintenance - Update maintenance schedule
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, lastMaintenance, ...data } = body;
 

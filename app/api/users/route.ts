@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { requireAuth } from '@/lib/auth';
 
-// GET /api/users - List users with optional role filter
+// GET /api/users - List users with optional role filter (ADMIN only)
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const roleParam = searchParams.get('role');
 
@@ -49,9 +53,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/users - Create new user (Technician, Customer, Admin)
+// POST /api/users - Create new user (ADMIN only)
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { email, password, firstName, lastName, phone, role, techRank, permissions } = body;
 
@@ -98,9 +105,12 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH /api/users - Update user role, techRank, and/or permissions
+// PATCH /api/users - Update user role, techRank, and/or permissions (ADMIN only)
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, role, techRank, permissions } = body;
 
@@ -140,9 +150,12 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-// DELETE /api/users?id=...
+// DELETE /api/users?id=... (ADMIN only)
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });

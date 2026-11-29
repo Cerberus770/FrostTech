@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faChevronLeft, faChevronRight, faCalendarDay, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { useAppState } from '@/context/AppStateContext';
 
 export default function TechnicianCalendar() {
+  const router = useRouter();
   const { state } = useAppState();
+  const [authChecked, setAuthChecked] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [tasks, setTasks] = useState<any[]>([]);
   const [selectedDayTasks, setSelectedDayTasks] = useState<{ day: number, tasks: any[] } | null>(null);
@@ -15,8 +18,9 @@ export default function TechnicianCalendar() {
   const [showEventModal, setShowEventModal] = useState(false);
   const [newEvent, setNewEvent] = useState({ title: '', date: new Date().toISOString().split('T')[0], type: 'job' });
 
-  const loadAllTasks = () => {
-    const sessionName = sessionStorage.getItem('userName') || 'Carlos Rivera';
+  const loadAllTasks = (verifiedName?: string) => {
+    const sessionName = verifiedName || sessionStorage.getItem('userName') || '';
+    if (!sessionName) return;
     
     Promise.all([
       fetch('/api/dispatch').then(r => r.json()).catch(() => []),
@@ -46,8 +50,34 @@ export default function TechnicianCalendar() {
   };
 
   useEffect(() => {
-    loadAllTasks();
-  }, []);
+    let cancelled = false;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+      .then((data) => {
+        if (cancelled) return;
+        if (!data?.authenticated || !data?.user) {
+          sessionStorage.clear();
+          router.replace('/login');
+          return;
+        }
+        if (data.user.role !== 'TECHNICIAN') {
+          router.replace(data.user.role === 'ADMIN' ? '/admin' : '/profile');
+          return;
+        }
+        const fullName = `${data.user.firstName} ${data.user.lastName}`.trim();
+        sessionStorage.setItem('isLoggedIn', 'true');
+        sessionStorage.setItem('isTech', 'true');
+        sessionStorage.setItem('userId', data.user.id);
+        sessionStorage.setItem('userName', fullName);
+        sessionStorage.setItem('userRole', data.user.role);
+        setAuthChecked(true);
+        loadAllTasks(fullName);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login');
+      });
+    return () => { cancelled = true; };
+  }, [router]);
 
   const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
   const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
@@ -68,6 +98,14 @@ export default function TechnicianCalendar() {
   };
 
   const hasEvent = (day: number) => getEventsForDay(day).length > 0;
+
+  if (!authChecked) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#052e80', fontWeight: 700 }}>
+        Verifying technician access...
+      </div>
+    );
+  }
 
   return (
     <div style={{minHeight: '100vh', display: 'flex', flexDirection: 'column'}}>

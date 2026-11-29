@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { setSessionCookie } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,13 +34,18 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({
+    if (user.role === 'TECHNICIAN' && user.techRank === 'Pending') {
+      return NextResponse.json({ error: 'Your technician account is pending admin approval.' }, { status: 403 });
+    }
+
+    const sessionPayload = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
-    });
+    };
+    return setSessionCookie(NextResponse.json(sessionPayload), sessionPayload);
   } catch (error) {
     console.error('Google direct auth error:', error);
     return NextResponse.json({ error: 'Failed to authenticate with Google' }, { status: 500 });

@@ -141,10 +141,11 @@ export default function TechnicianDashboard() {
   const [tasks, setTasks] = useState<DispatchItem[]>([]);
   const [maintenanceTasks, setMaintenanceTasks] = useState<MaintenanceItem[]>([]);
   const [ciInstallments, setCiInstallments] = useState<InstallmentItem[]>([]);
-  const [techName, setTechName] = useState('Carlos Rivera');
+  const [techName, setTechName] = useState('');
   const [techRank, setTechRank] = useState('Senior Tech');
   const [isCiOfficerTech, setIsCiOfficerTech] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
 
   // Earnings & Income State
@@ -196,18 +197,18 @@ export default function TechnicianDashboard() {
     'Custom Service': 1000
   };
 
-  const handleLogout = (e: React.MouseEvent) => {
+  const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
-    sessionStorage.removeItem('userRole');
-    sessionStorage.removeItem('userName');
-    sessionStorage.removeItem('isLoggedIn');
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    sessionStorage.clear();
     router.push('/login');
   };
 
-  const loadData = () => {
-    const sessionName = sessionStorage.getItem('userName') || 'Carlos Rivera';
+  const loadData = (verifiedName?: string) => {
+    const sessionName = verifiedName || sessionStorage.getItem('userName') || '';
+    if (!sessionName) return;
     setTechName(sessionName);
-    setIsLoggedIn(sessionStorage.getItem('userName') !== null);
+    setIsLoggedIn(true);
 
     fetch('/api/dispatch')
       .then(r => r.json())
@@ -278,8 +279,43 @@ export default function TechnicianDashboard() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let cancelled = false;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+      .then((data) => {
+        if (cancelled) return;
+        if (!data?.authenticated || !data?.user) {
+          sessionStorage.clear();
+          router.replace('/login');
+          return;
+        }
+        if (data.user.role !== 'TECHNICIAN') {
+          if (data.user.role === 'ADMIN') {
+            router.replace('/admin');
+          } else {
+            router.replace('/profile');
+          }
+          return;
+        }
+
+        const fullName = `${data.user.firstName} ${data.user.lastName}`.trim();
+        sessionStorage.setItem('isLoggedIn', 'true');
+        sessionStorage.setItem('isTech', 'true');
+        sessionStorage.setItem('userId', data.user.id);
+        sessionStorage.setItem('userEmail', data.user.email);
+        sessionStorage.setItem('userName', fullName);
+        sessionStorage.setItem('userRole', data.user.role);
+        setAuthChecked(true);
+        loadData(fullName);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace('/login');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   // Credit Investigation Handlers
   const handleSaveCiFieldNotes = async (inst: InstallmentItem, notesText: string) => {
@@ -867,6 +903,14 @@ export default function TechnicianDashboard() {
   };
 
   const selectedDayJobsList = selectedDay ? getJobsForDay(selectedDay) : [];
+
+  if (!authChecked) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', color: '#052e80', fontWeight: 700, fontSize: '1rem' }}>
+        Verifying technician access...
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f5f5', color: '#1e293b', fontFamily: "'Inter', sans-serif" }}>

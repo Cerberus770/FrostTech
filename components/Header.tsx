@@ -137,8 +137,9 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
     };
   }, []);
 
-  const handleLogout = (e: React.MouseEvent) => {
+  const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     sessionStorage.removeItem('isLoggedIn');
     sessionStorage.removeItem('isAdmin');
     sessionStorage.removeItem('isTech');

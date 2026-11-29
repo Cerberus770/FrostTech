@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 // GET /api/calendar?technician=X&date=Y
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const technician = searchParams.get('technician');
     const date = searchParams.get('date');
@@ -31,6 +35,9 @@ export async function GET(request: NextRequest) {
 // POST /api/calendar - Create new calendar event
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { title, date, technician, type = 'job' } = body;
 
@@ -57,6 +64,9 @@ export async function POST(request: NextRequest) {
 // DELETE /api/calendar?id=X
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 

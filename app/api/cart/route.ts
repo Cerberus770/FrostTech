@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
+import { requireAuth } from '@/lib/auth';
 
 // Helper: Reduce stock from inventory when item added to cart
 async function reduceStock(productId: string, name: string, qty: number) {
@@ -94,9 +95,18 @@ async function restoreStock(productId: string, name: string, qty: number) {
 // GET /api/cart?userId=X OR /api/cart?admin=true (or all items for admin)
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    const isAdmin = searchParams.get('admin') === 'true' || (!userId && searchParams.get('guest') !== 'true');
+    const requestedUserId = searchParams.get('userId');
+    const isAdmin = searchParams.get('admin') === 'true' || (!requestedUserId && searchParams.get('guest') !== 'true');
+
+    if (isAdmin && auth.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const userId = auth.user.role === 'ADMIN' ? requestedUserId : auth.user.id;
 
     // Check for expired items (notice3Days active > 3 days OR older than 5 days without purchase)
     const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
@@ -199,8 +209,12 @@ export async function GET(request: NextRequest) {
 // POST /api/cart — Add or upsert item and reduce inventory stock
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
-    const { userId, productId, name, price, image, quantity } = body;
+    const { userId: bodyUserId, productId, name, price, image, quantity } = body;
+    const userId = auth.user.role === 'ADMIN' && bodyUserId ? bodyUserId : auth.user.id;
     const addQty = quantity || 1;
 
     if (!productId || !name || price == null) {
@@ -302,8 +316,15 @@ export async function POST(request: NextRequest) {
 // PATCH /api/cart — Update quantity OR trigger 3-Day Notice OR Release to Stock
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, quantity, action } = body;
+
+    if ((action === 'send3DayNotice' || action === 'releaseToStock') && auth.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
@@ -335,6 +356,10 @@ export async function PATCH(request: NextRequest) {
 
     if (!currentItem) {
       return NextResponse.json({ error: 'Cart item not found' }, { status: 404 });
+    }
+
+    if (auth.user.role !== 'ADMIN' && currentItem.userId !== auth.user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // Action 1: Send 3-Day Notice
@@ -414,10 +439,14 @@ export async function PATCH(request: NextRequest) {
 // DELETE /api/cart?id=X or DELETE /api/cart?userId=X&clearAll=true
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
     const clearAll = searchParams.get('clearAll');
+    const userId = auth.user.role === 'ADMIN' ? requestedUserId : auth.user.id;
 
     if (clearAll === 'true' && userId) {
       const userItems = await prisma.cartItem.findMany({ where: { userId } });
@@ -434,6 +463,9 @@ export async function DELETE(request: NextRequest) {
 
     const item = await prisma.cartItem.findUnique({ where: { id } });
     if (item) {
+      if (auth.user.role !== 'ADMIN' && item.userId !== auth.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
       await restoreStock(item.productId, item.name, item.quantity);
       await prisma.cartItem.delete({ where: { id } });
     }

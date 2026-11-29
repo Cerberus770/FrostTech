@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 // Self-healing schema helper for Neon PostgreSQL
 let schemaChecked = false;
@@ -65,12 +66,14 @@ async function ensureSchema() {
 // GET /api/registered-acs?userId=X
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureSchema();
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
-    }
+    const requestedUserId = searchParams.get('userId');
+    const userId = auth.user.role === 'CUSTOMER' ? auth.user.id : (requestedUserId || auth.user.id);
+
     const acs = await prisma.registeredAC.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -85,10 +88,13 @@ export async function GET(request: NextRequest) {
 // POST /api/registered-acs — Register new AC
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureSchema();
     const body = await request.json();
     const {
-      userId,
+      userId: bodyUserId,
       location,
       brandModel,
       acType,
@@ -104,6 +110,8 @@ export async function POST(request: NextRequest) {
       purchasedFromStore,
       isEnrolledMaintenance,
     } = body;
+
+    const userId = auth.user.role === 'ADMIN' && bodyUserId ? bodyUserId : auth.user.id;
 
     // Notice: location is no longer strictly required
     if (!userId || !brandModel || !acType || !horsepower) {
@@ -162,11 +170,20 @@ export async function POST(request: NextRequest) {
 // DELETE /api/registered-acs?id=X
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureSchema();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    }
+    if (auth.user.role !== 'ADMIN') {
+      const existing = await prisma.registeredAC.findUnique({ where: { id }, select: { userId: true } });
+      if (!existing || existing.userId !== auth.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
     await prisma.registeredAC.delete({ where: { id } });
     return NextResponse.json({ success: true });
@@ -179,11 +196,20 @@ export async function DELETE(request: NextRequest) {
 // PATCH /api/registered-acs - Update AC info/location/enrollment/status
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     await ensureSchema();
     const body = await request.json();
     const { id, ...updateFields } = body;
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    }
+    if (auth.user.role === 'CUSTOMER') {
+      const existing = await prisma.registeredAC.findUnique({ where: { id }, select: { userId: true } });
+      if (!existing || existing.userId !== auth.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     if (updateFields.isEnrolledMaintenance === true && !updateFields.enrolledAt) {

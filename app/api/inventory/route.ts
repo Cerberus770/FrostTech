@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
 
 async function ensureInventorySchema() {
   try {
@@ -31,9 +32,12 @@ async function ensureInventorySchema() {
   }
 }
 
-// GET /api/inventory
-export async function GET() {
+// GET /api/inventory (ADMIN only)
+export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     await ensureInventorySchema();
     let items = await prisma.inventoryItem.findMany({
       orderBy: { createdAt: 'desc' },
@@ -72,9 +76,12 @@ export async function GET() {
   }
 }
 
-// POST /api/inventory - Add new item (Unified AC & Spare Parts, Multi-Images, HP, Description, Auto-Storefront)
+// POST /api/inventory - Add new item (ADMIN only)
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const cleanSku = (body.sku || '').trim();
 
@@ -190,9 +197,12 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH /api/inventory - Update stock or details
+// PATCH /api/inventory - Update stock or details (ADMIN only)
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, ...data } = body;
     const item = await prisma.inventoryItem.update({
@@ -235,9 +245,12 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-// DELETE /api/inventory?id=X
+// DELETE /api/inventory?id=X (ADMIN only)
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });

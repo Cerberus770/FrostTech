@@ -1,11 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'CUSTOMER']);
+    if (auth.error) return auth.error;
+
+    const whereClause = auth.user.role === 'ADMIN'
+      ? { role: Role.CUSTOMER }
+      : { id: auth.user.id };
+
     const customers = await prisma.user.findMany({
-      where: { role: Role.CUSTOMER },
+      where: whereClause,
       include: {
         orders: true,
         installments: true,
@@ -54,13 +62,20 @@ export async function GET() {
 }
 
 // PATCH /api/users/customers - Update customer profile
-export async function PATCH(request: Request) {
+export async function PATCH(request: NextRequest) {
   try {
+    const auth = await requireAuth(request, ['ADMIN', 'CUSTOMER']);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { id, firstName, lastName, phone } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    }
+
+    if (auth.user.role !== 'ADMIN' && auth.user.id !== id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const updateData: any = {};
