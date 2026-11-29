@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
 import { requireAuth } from '@/lib/auth';
+import { recordAuditLog, getClientIp } from '@/lib/audit';
 
 // GET /api/orders
 export async function GET(request: NextRequest) {
@@ -44,6 +45,13 @@ export async function POST(request: NextRequest) {
         notice3DaysAt: body.notice3Days ? new Date() : null,
       },
     });
+    recordAuditLog({
+      actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email, actorRole: auth.user.role,
+      action: 'CREATE', entity: 'Order', entityId: order.id,
+      details: `Order ${order.orderNo || order.id} created for "${body.item}".`,
+      ipAddress: getClientIp(request),
+    });
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
     console.error('Order create error:', error);
@@ -75,6 +83,14 @@ export async function PATCH(request: NextRequest) {
     const order = await prisma.order.update({
       where: { id },
       data,
+    });
+
+    recordAuditLog({
+      actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email, actorRole: auth.user.role,
+      action: 'UPDATE', entity: 'Order', entityId: id,
+      details: data.status ? `Order status changed to "${data.status}".` : `Order ${id} updated.`,
+      ipAddress: getClientIp(request),
     });
 
     // Send SMS notification on order status change

@@ -334,3 +334,24 @@ model Invoice {
 
   @@map("invoices")
 }
+
+
+// ===== Audit Logs =====
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  actorName   String
+  actorEmail  String?
+  actorRole   String   @default("SYSTEM")
+  action      String
+  entity      String
+  entityId    String?
+  details     String
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entity])
+  @@index([actorRole])
+  @@map("audit_logs")
+}

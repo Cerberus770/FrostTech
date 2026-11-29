@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { recordAuditLog, getClientIp } from '@/lib/audit';
 
 async function ensureInventorySchema() {
   try {
@@ -184,6 +185,18 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'CREATE',
+      entity: 'Product',
+      entityId: item.id,
+      details: `Added inventory item ${item.brand} ${item.model} (SKU: ${item.sku}, Stock: ${item.stock}, ₱${item.price}).`,
+      ipAddress: getClientIp(request),
+    });
+
     return NextResponse.json(item, { status: 201 });
   } catch (error: any) {
     console.error('Inventory create error:', error);
@@ -238,6 +251,18 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'UPDATE',
+      entity: 'Product',
+      entityId: item.id,
+      details: `Updated inventory item ${item.brand} ${item.model} (SKU: ${item.sku}).`,
+      ipAddress: getClientIp(request),
+    });
+
     return NextResponse.json(item);
   } catch (error) {
     console.error('Inventory update error:', error);
@@ -255,7 +280,18 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
 
-    await prisma.inventoryItem.delete({ where: { id } });
+    const deleted = await prisma.inventoryItem.delete({ where: { id } });
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'DELETE',
+      entity: 'Product',
+      entityId: id,
+      details: `Deleted inventory item ${deleted.brand} ${deleted.model} (SKU: ${deleted.sku}).`,
+      ipAddress: getClientIp(request),
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Inventory delete error:', error);

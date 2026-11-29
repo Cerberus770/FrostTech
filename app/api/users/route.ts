@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '@/lib/auth';
+import { recordAuditLog, getClientIp } from '@/lib/audit';
 
 // GET /api/users - List users with optional role filter (ADMIN only)
 export async function GET(request: NextRequest) {
@@ -98,6 +99,18 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'CREATE',
+      entity: 'User',
+      entityId: user.id,
+      details: `Created user ${user.firstName} ${user.lastName} (${user.email}, role: ${user.role}).`,
+      ipAddress: getClientIp(request),
+    });
+
     return NextResponse.json(user, { status: 201 });
   } catch (error) {
     console.error('Create user error:', error);
@@ -143,6 +156,18 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'UPDATE',
+      entity: 'User',
+      entityId: updatedUser.id,
+      details: `Updated user ${updatedUser.firstName} ${updatedUser.lastName} (role: ${updatedUser.role}${updatedUser.techRank ? `, rank: ${updatedUser.techRank}` : ''}).`,
+      ipAddress: getClientIp(request),
+    });
+
     return NextResponse.json(updatedUser);
   } catch (error) {
     console.error('Update user error:', error);
@@ -160,7 +185,18 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
 
-    await prisma.user.delete({ where: { id } });
+    const deletedUser = await prisma.user.delete({ where: { id } });
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'DELETE',
+      entity: 'User',
+      entityId: id,
+      details: `Deleted user ${deletedUser.firstName} ${deletedUser.lastName} (${deletedUser.email}).`,
+      ipAddress: getClientIp(request),
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Delete user error:', error);

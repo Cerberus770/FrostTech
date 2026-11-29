@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
 import { requireAuth } from '@/lib/auth';
+import { recordAuditLog, getClientIp } from '@/lib/audit';
 
 // Helper: infer appropriate horsepower for dispatch items if missing
 function inferHorsepower(itemStr?: string | null, notes?: string | null, type?: string | null): string {
@@ -93,6 +94,14 @@ export async function POST(request: NextRequest) {
       };
     }
     const item = await prisma.dispatchItem.create({ data: createData, include: { technicians: true } });
+
+    recordAuditLog({
+      actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
+      actorEmail: auth.user.email, actorRole: auth.user.role,
+      action: 'CREATE', entity: 'Dispatch', entityId: item.id,
+      details: `Dispatch ${item.dispatchNo || item.id} created: ${item.type} — "${item.name}".`,
+      ipAddress: getClientIp(request),
+    });
 
     // Sync to CalendarEvent for assigned technicians
     if (item.scheduledDate && item.technicians && item.technicians.length > 0) {

@@ -201,6 +201,12 @@ export default function AdminDashboard() {
   const [technicians, setTechnicians] = useState<{ id: string; firstName: string; lastName: string; techRank?: string | null }[]>([]);
   const [allUsers, setAllUsers] = useState<AppUser[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditEntityFilter, setAuditEntityFilter] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
 
   // Inventory Filters
   const [invFilterType, setInvFilterType] = useState<'All' | 'AC' | 'Parts'>('All');
@@ -369,6 +375,32 @@ export default function AdminDashboard() {
       fetchReports(reportsPeriod);
     }
   }, [activeTab, reportsPeriod, orders, dispatch, maintenance]);
+
+  const fetchAuditLogs = async () => {
+    setAuditLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: '100' });
+      if (auditEntityFilter) params.set('entity', auditEntityFilter);
+      if (auditActionFilter) params.set('action', auditActionFilter);
+      if (auditSearch.trim()) params.set('search', auditSearch.trim());
+      const res = await fetch(`/api/audit-logs?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setAuditLogs(data.logs || []);
+        setAuditTotal(data.total || 0);
+      }
+    } catch (err) {
+      console.error('Failed to fetch audit logs:', err);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'tab-audit-logs') {
+      fetchAuditLogs();
+    }
+  }, [activeTab, auditEntityFilter, auditActionFilter]);
 
   const openAdminReceipt = (item: any) => {
     const isSpare = item.typeBadge === 'Spare Part' || /refrigerant|capacitor|copper|bracket|part|filter|freon/i.test(item.item || '');
@@ -4057,6 +4089,28 @@ export default function AdminDashboard() {
               >
                 <i className="fa-solid fa-chart-line" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
                 {!isAdminSidebarCollapsed && <span>Sales Reports</span>}
+              </a>
+            </li>
+
+            <li>
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); setActiveTab('tab-audit-logs'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-audit-logs' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-audit-logs' ? '#e0f2fe' : 'transparent',
+                }}
+              >
+                <i className="fa-solid fa-clock-rotate-left" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
+                {!isAdminSidebarCollapsed && <span>Audit Logs</span>}
               </a>
             </li>
           </ul>
@@ -8659,6 +8713,237 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+          {activeTab === 'tab-audit-logs' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: '#0f172a' }}>
+                    <i className="fa-solid fa-clock-rotate-left" style={{ color: '#0284c7', marginRight: '10px' }}></i>
+                    System Audit Logs
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                    Track authentication, inventory, order, dispatch, and user management activity ({auditTotal} total events).
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '0.65rem' }}>
+                  <button
+                    type="button"
+                    onClick={fetchAuditLogs}
+                    disabled={auditLoading}
+                    style={{
+                      padding: '0.6rem 1rem',
+                      borderRadius: '10px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      fontWeight: 600,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <i className={`fa-solid fa-rotate-right ${auditLoading ? 'fa-spin' : ''}`}></i>
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (auditLogs.length === 0) return;
+                      const headers = ['Timestamp', 'Actor', 'Email', 'Role', 'Action', 'Entity', 'Entity ID', 'Details', 'IP'];
+                      const rows = auditLogs.map((l) => [
+                        new Date(l.createdAt).toISOString(),
+                        l.actorName || '',
+                        l.actorEmail || '',
+                        l.actorRole || '',
+                        l.action || '',
+                        l.entity || '',
+                        l.entityId || '',
+                        (l.details || '').replace(/"/g, '""'),
+                        l.ipAddress || '',
+                      ]);
+                      const csv = [headers.join(','), ...rows.map((r) => r.map((c) => `"${c}"`).join(','))].join('\n');
+                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `frosttech-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    style={{
+                      padding: '0.6rem 1rem',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#0284c7',
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <i className="fa-solid fa-file-csv"></i>
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              {/* Filters */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem', background: '#ffffff', padding: '1rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <div style={{ flex: '1 1 240px', display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    placeholder="Search actor, details, entity ID..."
+                    value={auditSearch}
+                    onChange={(e) => setAuditSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') fetchAuditLogs(); }}
+                    style={{
+                      flex: 1,
+                      padding: '0.55rem 0.85rem',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.88rem',
+                      color: '#0f172a',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={fetchAuditLogs}
+                    style={{
+                      padding: '0.55rem 0.9rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: '#0f172a',
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Search
+                  </button>
+                </div>
+
+                <select
+                  value={auditEntityFilter}
+                  onChange={(e) => setAuditEntityFilter(e.target.value)}
+                  style={{ padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', color: '#0f172a', background: '#ffffff' }}
+                >
+                  <option value="">All Entities</option>
+                  <option value="User">User / Auth</option>
+                  <option value="Product">Product / Inventory</option>
+                  <option value="Order">Order</option>
+                  <option value="Dispatch">Dispatch</option>
+                </select>
+
+                <select
+                  value={auditActionFilter}
+                  onChange={(e) => setAuditActionFilter(e.target.value)}
+                  style={{ padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', color: '#0f172a', background: '#ffffff' }}
+                >
+                  <option value="">All Actions</option>
+                  <option value="LOGIN">LOGIN</option>
+                  <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+                  <option value="SIGNUP">SIGNUP</option>
+                  <option value="LOGOUT">LOGOUT</option>
+                  <option value="CREATE">CREATE</option>
+                  <option value="UPDATE">UPDATE</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+              </div>
+
+              {/* Logs Table */}
+              <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>Timestamp</th>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>Actor</th>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>Action</th>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>Entity</th>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>Details</th>
+                        <th style={{ padding: '0.85rem 1rem', fontWeight: 700 }}>IP</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {auditLoading ? (
+                        <tr>
+                          <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px' }}></i>
+                            Loading audit logs...
+                          </td>
+                        </tr>
+                      ) : auditLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                            No audit log entries found yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        auditLogs.map((log) => {
+                          const actionColor =
+                            log.action === 'CREATE' || log.action === 'SIGNUP'
+                              ? { bg: '#dcfce7', text: '#166534' }
+                              : log.action === 'DELETE' || log.action === 'LOGIN_FAILED'
+                              ? { bg: '#fee2e2', text: '#991b1b' }
+                              : log.action === 'UPDATE'
+                              ? { bg: '#fef3c7', text: '#92400e' }
+                              : log.action === 'LOGIN'
+                              ? { bg: '#e0f2fe', text: '#075985' }
+                              : { bg: '#f1f5f9', text: '#334155' };
+                          return (
+                            <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '0.8rem 1rem', color: '#475569', whiteSpace: 'nowrap' }}>
+                                {new Date(log.createdAt).toLocaleString()}
+                              </td>
+                              <td style={{ padding: '0.8rem 1rem' }}>
+                                <div style={{ fontWeight: 600, color: '#0f172a' }}>{log.actorName}</div>
+                                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                  {log.actorRole}{log.actorEmail ? ` • ${log.actorEmail}` : ''}
+                                </div>
+                              </td>
+                              <td style={{ padding: '0.8rem 1rem' }}>
+                                <span style={{
+                                  display: 'inline-block',
+                                  padding: '0.22rem 0.6rem',
+                                  borderRadius: '999px',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  background: actionColor.bg,
+                                  color: actionColor.text,
+                                }}>
+                                  {log.action}
+                                </span>
+                              </td>
+                              <td style={{ padding: '0.8rem 1rem', color: '#0f172a', fontWeight: 600 }}>
+                                {log.entity}
+                                {log.entityId && (
+                                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontFamily: 'monospace' }}>
+                                    {String(log.entityId).slice(0, 12)}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ padding: '0.8rem 1rem', color: '#334155', maxWidth: '360px' }}>
+                                {log.details}
+                              </td>
+                              <td style={{ padding: '0.8rem 1rem', color: '#64748b', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                                {log.ipAddress || '—'}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </main>
