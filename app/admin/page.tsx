@@ -8,6 +8,7 @@ import { useConfirmModal } from '@/components/ConfirmModal';
 import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 interface InventoryItem {
   id: string;
@@ -518,80 +519,25 @@ export default function AdminDashboard() {
   // ==========================================
   // INVENTORY ACTIONS
   // ==========================================
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     setIsUploadingImages(true);
-    const readers: Promise<string>[] = [];
-
-    // Allow up to 4 images
     const filesToProcess = Array.from(files).slice(0, 4 - newProductImages.length);
 
-    filesToProcess.forEach((file) => {
-      const readerPromise = new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onerror = () => resolve('');
-        reader.onloadend = () => {
-          if (!reader.result) {
-            resolve('');
-            return;
-          }
-          const img = new Image();
-          img.onerror = () => resolve('');
-          img.src = reader.result as string;
-          img.onload = () => {
-            try {
-              const canvas = document.createElement('canvas');
-              const MAX_WIDTH = 600;
-              const MAX_HEIGHT = 600;
-              let width = img.width;
-              let height = img.height;
-
-              if (width > height) {
-                if (width > MAX_WIDTH) {
-                  height *= MAX_WIDTH / width;
-                  width = MAX_WIDTH;
-                }
-              } else {
-                if (height > MAX_HEIGHT) {
-                  width *= MAX_HEIGHT / height;
-                  height = MAX_HEIGHT;
-                }
-              }
-
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx?.drawImage(img, 0, 0, width, height);
-
-              // Progressively lower quality until under 120KB
-              let quality = 0.6;
-              let result = canvas.toDataURL('image/jpeg', quality);
-              while (result.length > 120000 && quality > 0.15) {
-                quality -= 0.1;
-                result = canvas.toDataURL('image/jpeg', quality);
-              }
-              resolve(result);
-            } catch {
-              resolve('');
-            }
-          };
-        };
-        reader.readAsDataURL(file);
-      });
-      readers.push(readerPromise);
-    });
-
-    Promise.all(readers)
-      .then((compressedBase64List) => {
-        const validImages = compressedBase64List.filter(Boolean);
-        setNewProductImages((prev) => [...prev, ...validImages].slice(0, 4));
-        setIsUploadingImages(false);
-      })
-      .catch(() => {
-        setIsUploadingImages(false);
-      });
+    try {
+      const uploadedUrls = await Promise.all(
+        filesToProcess.map((file) => compressAndUploadImage(file, 'products', 800))
+      );
+      const validImages = uploadedUrls.filter(Boolean);
+      setNewProductImages((prev) => [...prev, ...validImages].slice(0, 4));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to upload product image.';
+      showAlert({ title: 'Upload Failed', message: msg, type: 'error' });
+    } finally {
+      setIsUploadingImages(false);
+    }
 
     // Reset input value to allow re-selection of same files if needed
     e.target.value = '';

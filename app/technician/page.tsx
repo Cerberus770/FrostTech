@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import GoogleMap from '@/components/GoogleMap';
 import { useConfirmModal } from '@/components/ConfirmModal';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 interface DispatchItem {
   id: string;
@@ -478,40 +479,20 @@ export default function TechnicianDashboard() {
     }
   };
 
-  // Handle proof image upload with canvas compression
-  const handleProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle proof image upload with canvas compression and Supabase upload
+  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingProof(true);
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_SIZE = 800;
-        let w = img.width, h = img.height;
-        if (w > MAX_SIZE || h > MAX_SIZE) {
-          if (w > h) { h = Math.round(h * MAX_SIZE / w); w = MAX_SIZE; }
-          else { w = Math.round(w * MAX_SIZE / h); h = MAX_SIZE; }
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, w, h);
-        let quality = 0.7;
-        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-        while (dataUrl.length > 150000 && quality > 0.2) {
-          quality -= 0.1;
-          dataUrl = canvas.toDataURL('image/jpeg', quality);
-        }
-        setModificationProof(dataUrl);
-        setIsUploadingProof(false);
-      };
-      img.onerror = () => setIsUploadingProof(false);
-      img.src = evt.target?.result as string;
-    };
-    reader.onerror = () => setIsUploadingProof(false);
-    reader.readAsDataURL(file);
+    try {
+      const url = await compressAndUploadImage(file, 'proofs', 800);
+      setModificationProof(url);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to upload photo proof.';
+      showAlert({ title: 'Upload Failed', message: msg, type: 'error' });
+    } finally {
+      setIsUploadingProof(false);
+    }
   };
 
   // Open Invoice Modal - Only for Services (not for Pick Up items or Delivery & Installation)

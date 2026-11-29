@@ -10,6 +10,7 @@ import { useAppState } from '@/context/AppStateContext';
 import { CartItem } from '@/lib/types';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 import GoogleMap from '@/components/GoogleMap';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 function GeocodedMap({ address, onLocationSelect }: { address: string; onLocationSelect?: (coords: { lat: number; lng: number }) => void }) {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -1418,12 +1419,16 @@ FrostTech Representative: ______________  Date: ___________
                       <i className="fa-solid fa-file-invoice-dollar"></i> Upload Proof of Downpayment (Required)
                     </label>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginBottom: '0.8rem' }}>Please upload a screenshot or photo of your 15% downpayment receipt.</p>
-                    <input type="file" accept="image/*" onChange={(e) => {
+                    <input type="file" accept="image/*" onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        const reader = new FileReader();
-                        reader.onloadend = () => setDownpaymentProof(reader.result as string);
-                        reader.readAsDataURL(file);
+                        try {
+                          const url = await compressAndUploadImage(file, 'downpayments', 1000);
+                          setDownpaymentProof(url);
+                        } catch (err) {
+                          alert(err instanceof Error ? err.message : 'Failed to upload downpayment proof.');
+                          setDownpaymentProof(null);
+                        }
                       } else {
                         setDownpaymentProof(null);
                       }
