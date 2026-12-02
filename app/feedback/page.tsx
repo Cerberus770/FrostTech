@@ -426,7 +426,7 @@ export default function CustomerFeedbackAndProofsPage() {
             </div>
 
             {/* Main Action Button */}
-            {activeMainTab === 'FEEDBACK' ? (
+            {activeMainTab === 'FEEDBACK' && (
               <button
                 type="button"
                 onClick={() => setShowFeedbackModal(true)}
@@ -449,27 +449,6 @@ export default function CustomerFeedbackAndProofsPage() {
                 <i className="fa-solid fa-pen-to-square" style={{ color: '#0284c7' }}></i>
                 Leave Customer Feedback
               </button>
-            ) : (
-              <Link
-                href="/admin"
-                style={{
-                  background: 'rgba(255,255,255,0.18)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  padding: '0.85rem 1.5rem',
-                  borderRadius: '999px',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backdropFilter: 'blur(6px)',
-                }}
-              >
-                <i className="fa-solid fa-lock" style={{ color: '#38bdf8' }}></i>
-                Admin: Post Installment Proof
-              </Link>
             )}
           </div>
 
