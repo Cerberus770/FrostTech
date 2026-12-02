@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Sora, Inter } from "next/font/google";
 import "./globals.css";
 import { config } from '@fortawesome/fontawesome-svg-core';
@@ -22,6 +22,12 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "FrostTech AC Store",
   description: "Premium air conditioning solutions — shop, install, and maintain your AC units with FrostTech.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({
