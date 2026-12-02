@@ -49,30 +49,36 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
 
     updateCartCount();
     const loggedIn = sessionStorage.getItem('isLoggedIn') === 'true';
-    setIsLoggedIn(loggedIn);
+    const isLandingPage = typeof window !== 'undefined' && window.location.pathname === '/';
 
-    fetch('/api/auth/me')
-      .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
-      .then((authData) => {
-        if (authData?.authenticated && authData?.user) {
-          setIsLoggedIn(true);
-          sessionStorage.setItem('isLoggedIn', 'true');
-          sessionStorage.setItem('userId', authData.user.id);
-          sessionStorage.setItem('userName', `${authData.user.firstName} ${authData.user.lastName}`.trim());
-          sessionStorage.setItem('userEmail', authData.user.email);
-          sessionStorage.setItem('userRole', authData.user.role);
-        } else {
-          setIsLoggedIn(false);
-          sessionStorage.removeItem('isLoggedIn');
-          sessionStorage.removeItem('isCustomer');
-          sessionStorage.removeItem('userId');
-          sessionStorage.removeItem('userName');
-          sessionStorage.removeItem('userEmail');
-          sessionStorage.removeItem('userRole');
-          window.dispatchEvent(new Event('storage'));
-        }
-      })
-      .catch(() => {});
+    // On a fresh landing page visit without an active tab login, show guest header (Log In button only)
+    if (isLandingPage && !loggedIn) {
+      setIsLoggedIn(false);
+    } else {
+      setIsLoggedIn(loggedIn);
+      fetch('/api/auth/me')
+        .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
+        .then((authData) => {
+          if (authData?.authenticated && authData?.user) {
+            setIsLoggedIn(true);
+            sessionStorage.setItem('isLoggedIn', 'true');
+            sessionStorage.setItem('userId', authData.user.id);
+            sessionStorage.setItem('userName', `${authData.user.firstName} ${authData.user.lastName}`.trim());
+            sessionStorage.setItem('userEmail', authData.user.email);
+            sessionStorage.setItem('userRole', authData.user.role);
+          } else {
+            setIsLoggedIn(false);
+            sessionStorage.removeItem('isLoggedIn');
+            sessionStorage.removeItem('isCustomer');
+            sessionStorage.removeItem('userId');
+            sessionStorage.removeItem('userName');
+            sessionStorage.removeItem('userEmail');
+            sessionStorage.removeItem('userRole');
+            window.dispatchEvent(new Event('storage'));
+          }
+        })
+        .catch(() => {});
+    }
 
     // Fetch user status notifications if logged in
     const userId = sessionStorage.getItem('userId');
