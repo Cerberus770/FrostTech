@@ -2857,6 +2857,15 @@ export default function AdminDashboard() {
       showAlert({ title: 'Required', message: 'Please fill out all user fields.', type: 'warning' });
       return;
     }
+    const nameRegex = /^[A-Za-z\s'-]+$/;
+    if (!nameRegex.test(newFirstName.trim()) || !nameRegex.test(newLastName.trim())) {
+      showAlert({ title: 'Invalid Name', message: 'First and last name must contain alphabetical letters only (no numbers or symbols).', type: 'warning' });
+      return;
+    }
+    if (newPhone.trim() && !/^[0-9+\-\s()]+$/.test(newPhone.trim())) {
+      showAlert({ title: 'Invalid Phone', message: 'Phone number must contain numbers only (no letters).', type: 'warning' });
+      return;
+    }
 
     try {
       const res = await fetch('/api/users', {
@@ -9856,11 +9865,11 @@ export default function AdminDashboard() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>First Name *</label>
-                  <input type="text" required value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                  <input type="text" required value={newFirstName} onChange={(e) => setNewFirstName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))} placeholder="Letters only" style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Last Name *</label>
-                  <input type="text" required value={newLastName} onChange={(e) => setNewLastName(e.target.value)} style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                  <input type="text" required value={newLastName} onChange={(e) => setNewLastName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))} placeholder="Letters only" style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
                 </div>
               </div>
 
@@ -9956,7 +9965,7 @@ export default function AdminDashboard() {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Phone Number</label>
-                <input type="text" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="+63 9XX XXX XXXX" style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                <input type="tel" inputMode="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value.replace(/[^0-9+\-\s()]/g, ''))} placeholder="+63 9XX XXX XXXX" style={{ width: '100%', padding: '0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
               </div>
 
               <div>

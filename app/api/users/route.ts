@@ -73,6 +73,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (phone && !/^[0-9+\-\s()]+$/.test(String(phone).trim())) {
+      return NextResponse.json(
+        { error: 'Phone number must contain numbers only (no letters).' },
+        { status: 400 }
+      );
+    }
 
     const existing = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
