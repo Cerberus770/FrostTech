@@ -706,23 +706,6 @@ export default function CustomerFeedbackAndProofsPage() {
                   These records document completed customer AC installments, verifying electrical safety, vacuum testing, pipe insulation, and signed technician handovers with paired on-site photography.
                 </span>
               </div>
-              <Link
-                href="/admin"
-                style={{
-                  background: '#072a6b',
-                  color: '#ffffff',
-                  padding: '8px 16px',
-                  borderRadius: '8px',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <i className="fa-solid fa-plus"></i> Post Installment Proof
-              </Link>
             </div>
 
             {/* Controls: Search and Unit Type filter */}
