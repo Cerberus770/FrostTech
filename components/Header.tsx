@@ -18,6 +18,7 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
   const [notifOpen, setNotifOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [headerSearch, setHeaderSearch] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
@@ -54,13 +55,16 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
     // On a fresh landing page visit without an active tab login, show guest header (Log In button only)
     if (isLandingPage && !loggedIn) {
       setIsLoggedIn(false);
+      setUserRole(null);
     } else {
       setIsLoggedIn(loggedIn);
+      setUserRole(sessionStorage.getItem('userRole'));
       fetch('/api/auth/me')
         .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
         .then((authData) => {
           if (authData?.authenticated && authData?.user) {
             setIsLoggedIn(true);
+            setUserRole(authData.user.role);
             sessionStorage.setItem('isLoggedIn', 'true');
             sessionStorage.setItem('userId', authData.user.id);
             sessionStorage.setItem('userName', `${authData.user.firstName} ${authData.user.lastName}`.trim());
@@ -68,6 +72,7 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
             sessionStorage.setItem('userRole', authData.user.role);
           } else {
             setIsLoggedIn(false);
+            setUserRole(null);
             sessionStorage.removeItem('isLoggedIn');
             sessionStorage.removeItem('isCustomer');
             sessionStorage.removeItem('userId');
@@ -292,6 +297,30 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
       )}
 
       <div className="header-icons" style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        {isLoggedIn && userRole === 'ADMIN' && (
+          <Link
+            href="/admin"
+            style={{
+              display: 'inline-flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: '7px',
+              color: '#072a6b',
+              background: '#ffffff',
+              textDecoration: 'none',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              borderRadius: '999px',
+              padding: '0.5rem 1rem',
+              whiteSpace: 'nowrap',
+              opacity: 1,
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+            }}
+          >
+            <i className="fa-solid fa-arrow-left" style={{ fontSize: '0.85rem' }}></i>
+            <span>Back to Admin Portal</span>
+          </Link>
+        )}
         {isLoggedIn ? (
           <>
             {/* Cart Icon */}
@@ -523,6 +552,26 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
               zIndex: 200,
             }}
           >
+            {userRole === 'ADMIN' && (
+              <Link
+                href="/admin"
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.85rem 1.2rem',
+                  color: '#072a6b',
+                  textDecoration: 'none',
+                  fontSize: '0.9rem',
+                  fontWeight: 700,
+                  background: '#f0f9ff',
+                  borderBottom: '1px solid #e2e8f0',
+                }}
+              >
+                <i className="fa-solid fa-shield-halved" style={{ color: '#0284c7', width: '18px' }}></i> Admin Portal
+              </Link>
+            )}
             <Link
               href="/"
               onClick={() => setMenuOpen(false)}
