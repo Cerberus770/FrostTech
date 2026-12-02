@@ -208,6 +208,9 @@ export default function AdminDashboard() {
   const [auditActionFilter, setAuditActionFilter] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
   const [reportsSubTab, setReportsSubTab] = useState<'reports' | 'invoices'>('reports');
+  const [adminComplaints, setAdminComplaints] = useState<any[]>([]);
+  const [adminComplaintsLoading, setAdminComplaintsLoading] = useState(false);
+  const [complaintReplyDrafts, setComplaintReplyDrafts] = useState<Record<string, string>>({});
 
   // Inventory Filters
   const [invFilterType, setInvFilterType] = useState<'All' | 'AC' | 'Parts'>('All');
@@ -400,6 +403,16 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (activeTab === 'tab-audit-logs') {
       fetchAuditLogs();
+    }
+    if (activeTab === 'tab-complaints') {
+      setAdminComplaintsLoading(true);
+      fetch('/api/complaints')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
+          if (Array.isArray(data)) setAdminComplaints(data);
+        })
+        .catch(console.error)
+        .finally(() => setAdminComplaintsLoading(false));
     }
   }, [activeTab, auditEntityFilter, auditActionFilter]);
 
@@ -4090,6 +4103,28 @@ export default function AdminDashboard() {
               >
                 <i className="fa-solid fa-clock-rotate-left" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
                 {!isAdminSidebarCollapsed && <span>Audit Logs</span>}
+              </a>
+            </li>
+
+            <li>
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); setActiveTab('tab-complaints'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-complaints' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-complaints' ? '#e0f2fe' : 'transparent',
+                }}
+              >
+                <i className="fa-solid fa-circle-exclamation" style={{ width: '20px', textAlign: 'center', color: '#f59e0b' }}></i>
+                {!isAdminSidebarCollapsed && <span>Complaints</span>}
               </a>
             </li>
           </ul>
@@ -8969,6 +9004,109 @@ export default function AdminDashboard() {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeTab === 'tab-complaints' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: '#0f172a' }}>
+                    <i className="fa-solid fa-circle-exclamation" style={{ color: '#f59e0b', marginRight: '10px' }}></i>
+                    Customer Complaints
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                    Review customer complaints, post admin responses, and mark issues resolved.
+                  </p>
+                </div>
+              </div>
+
+              {adminComplaintsLoading ? (
+                <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Loading complaints...</div>
+              ) : adminComplaints.length === 0 ? (
+                <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                  No customer complaints submitted yet.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {adminComplaints.map((c) => {
+                    const replyVal = complaintReplyDrafts[c.id] ?? c.adminReply ?? '';
+                    const badge =
+                      c.status === 'Resolved'
+                        ? { bg: '#dcfce7', color: '#166534' }
+                        : c.status === 'In Review'
+                        ? { bg: '#e0f2fe', color: '#075985' }
+                        : { bg: '#fef3c7', color: '#92400e' };
+                    return (
+                      <div key={c.id} style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 800, color: '#0f172a' }}>{c.complaintNo}</span>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '999px' }}>{c.category}</span>
+                            <span style={{ fontSize: '0.82rem', color: '#475569', fontWeight: 600 }}>
+                              {c.customerName}{c.customerEmail ? ` (${c.customerEmail})` : ''}
+                            </span>
+                            {c.referenceNo && <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Ref: {c.referenceNo}</span>}
+                          </div>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', background: badge.bg, color: badge.color }}>
+                            {c.status}
+                          </span>
+                        </div>
+                        <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>{c.subject}</div>
+                        <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+
+                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                          <input
+                            type="text"
+                            placeholder="Write an admin response to the customer..."
+                            value={replyVal}
+                            onChange={(e) => setComplaintReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                            style={{ flex: '1 1 260px', padding: '0.5rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
+                          />
+                          <select
+                            value={c.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              const res = await fetch('/api/complaints', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: c.id, status: nextStatus, adminReply: replyVal }),
+                              });
+                              if (res.ok) {
+                                const updated = await res.json();
+                                setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                              }
+                            }}
+                            style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', color: '#0f172a', background: '#ffffff' }}
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="In Review">In Review</option>
+                            <option value="Resolved">Resolved</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch('/api/complaints', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: c.id, status: c.status, adminReply: replyVal }),
+                              });
+                              if (res.ok) {
+                                const updated = await res.json();
+                                setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                showAlert({ title: 'Saved', message: `Response saved for ${c.complaintNo}.`, type: 'success' });
+                              }
+                            }}
+                            style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+                          >
+                            Save Reply
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </main>

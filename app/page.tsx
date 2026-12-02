@@ -218,6 +218,7 @@ export default function HomePage() {
   // Auth & Dashboard switch state
   const [mounted, setMounted] = useState(false);
   const [isCustomerLoggedIn, setIsCustomerLoggedIn] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
 
   useEffect(() => {
     setMounted(true);
@@ -226,6 +227,18 @@ export default function HomePage() {
       const role = sessionStorage.getItem('userRole');
       const isCust = sessionStorage.getItem('isCustomer') === 'true' || role === 'CUSTOMER';
       setIsCustomerLoggedIn(loggedIn && isCust);
+      if (loggedIn) {
+        fetch('/api/favorites')
+          .then((r) => (r.ok ? r.json() : []))
+          .then((data) => {
+            if (Array.isArray(data)) {
+              setFavoriteIds(data.map((f: any) => f.productId));
+            }
+          })
+          .catch(() => {});
+      } else {
+        setFavoriteIds([]);
+      }
     };
 
     checkAuth();
@@ -233,6 +246,30 @@ export default function HomePage() {
 
     return () => window.removeEventListener('storage', checkAuth);
   }, []);
+
+  const toggleFavorite = async (e: React.MouseEvent, productId: string) => {
+    e.stopPropagation();
+    if (sessionStorage.getItem('isLoggedIn') !== 'true') {
+      setShowAuthModal(true);
+      return;
+    }
+    const wasFav = favoriteIds.includes(productId);
+    setFavoriteIds((prev) => (wasFav ? prev.filter((id) => id !== productId) : [...prev, productId]));
+    try {
+      const res = await fetch('/api/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId }),
+      });
+      if (res.ok) {
+        setToastMessage(wasFav ? 'Removed from Favorites' : 'Added to Favorites — view anytime in My Profile!');
+        setToastVisible(true);
+        setTimeout(() => setToastVisible(false), 2600);
+      }
+    } catch {
+      setFavoriteIds((prev) => (wasFav ? [...prev, productId] : prev.filter((id) => id !== productId)));
+    }
+  };
 
   const topBrands = [
     { name: 'Carrier', displayName: 'CARRIER', logo: '/brands/Carrier.jpg', alt: 'Carrier' },
@@ -781,6 +818,32 @@ export default function HomePage() {
                   >
                     <div className="product-image-wrapper">
                       {item.badge && <span className="product-badge">{item.badge}</span>}
+                      <button
+                        type="button"
+                        aria-label={favoriteIds.includes(item.id) ? 'Remove from favorites' : 'Add to favorites'}
+                        onClick={(e) => toggleFavorite(e, item.id)}
+                        title={favoriteIds.includes(item.id) ? 'Remove from Favorites' : 'Save to Favorites'}
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          right: '10px',
+                          zIndex: 5,
+                          width: '34px',
+                          height: '34px',
+                          borderRadius: '50%',
+                          border: '1px solid #e2e8f0',
+                          background: favoriteIds.includes(item.id) ? '#fff1f2' : 'rgba(255,255,255,0.92)',
+                          color: favoriteIds.includes(item.id) ? '#e11d48' : '#64748b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        <i className={favoriteIds.includes(item.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'}></i>
+                      </button>
                       <img src={imgPlaceholder} alt={item.name} className="product-image" />
                       <div className="product-tag-row">
                         {item.horsepower && (

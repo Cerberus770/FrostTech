@@ -355,3 +355,36 @@ model AuditLog {
   @@index([actorRole])
   @@map("audit_logs")
 }
+
+// ===== Customer Complaints =====
+model Complaint {
+  id            String   @id @default(cuid())
+  complaintNo   String   @unique
+  userId        String
+  customerName  String
+  customerEmail String?
+  category      String
+  subject       String
+  referenceNo   String?
+  message       String
+  status        String   @default("Pending")
+  adminReply    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("complaints")
+}
+
+// ===== Product Favorites =====
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@map("favorites")
+}

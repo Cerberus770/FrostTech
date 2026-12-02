@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+import { recordAuditLog, getClientIp } from '@/lib/audit';
+
+// GET /api/complaints - Customer sees own complaints; Admin sees all
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
+    const where = auth.user.role === 'ADMIN' ? {} : { userId: auth.user.id };
+
+    const complaints = await prisma.complaint.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return NextResponse.json(complaints);
+  } catch (error) {
+    console.error('Complaints fetch error:', error);
+    return NextResponse.json({ error: 'Failed to fetch complaints' }, { status: 500 });
+  }
+}
+
+// POST /api/complaints - Customer submits a complaint
+export async function POST(request: NextRequest) {
+  try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
+    const body = await request.json();
+    const category = String(body.category || 'Service').trim();
+    const subject = String(body.subject || '').trim();
+    const referenceNo = body.referenceNo ? String(body.referenceNo).trim() : null;
+    const message = String(body.message || '').trim();
+
+    if (!subject || !message) {
+      return NextResponse.json(
+        { error: 'Subject and complaint details are required.' },
+        { status: 400 }
+      );
+    }
+
+    const complaintNo = `CMP-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString().slice(-3)}`;
+
+    const complaint = await prisma.complaint.create({
+      data: {
+        complaintNo,
+        userId: auth.user.id,
+        customerName: `${auth.user.firstName} ${auth.user.lastName}`.trim(),
+        customerEmail: auth.user.email,
+        category,
+        subject,
+        referenceNo,
+        message,
+        status: 'Pending',
+      },
+    });
+
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`.trim(),
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'CREATE',
+      entity: 'Complaint',
+      entityId: complaint.id,
+      details: `Submitted complaint ${complaint.complaintNo} (${category}): "${subject}".`,
+      ipAddress: getClientIp(request),
+    });
+
+    return NextResponse.json(complaint, { status: 201 });
+  } catch (error) {
+    console.error('Complaint create error:', error);
+    return NextResponse.json({ error: 'Failed to submit complaint' }, { status: 500 });
+  }
+}
+
+// PATCH /api/complaints - Admin updates status / reply
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await requireAuth(request, ['ADMIN']);
+    if (auth.error) return auth.error;
+
+    const body = await request.json();
+    const { id, status, adminReply } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: 'Complaint ID is required.' }, { status: 400 });
+    }
+
+    const updateData: Record<string, unknown> = {};
+    if (status) updateData.status = String(status).trim();
+    if (adminReply !== undefined) updateData.adminReply = String(adminReply).trim();
+
+    const updated = await prisma.complaint.update({
+      where: { id },
+      data: updateData,
+    });
+
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: `${auth.user.firstName} ${auth.user.lastName}`.trim(),
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: 'UPDATE',
+      entity: 'Complaint',
+      entityId: updated.id,
+      details: `Updated complaint ${updated.complaintNo} status to "${updated.status}".`,
+      ipAddress: getClientIp(request),
+    });
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error('Complaint update error:', error);
+    return NextResponse.json({ error: 'Failed to update complaint' }, { status: 500 });
+  }
+}

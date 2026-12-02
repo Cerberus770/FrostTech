@@ -131,6 +131,16 @@ export default function ProfilePage() {
   // Saved Address Book
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [showAddAddressModal, setShowAddAddressModal] = useState(false);
+
+  // Favorites & Complaints state
+  const [favorites, setFavorites] = useState<any[]>([]);
+  const [complaints, setComplaints] = useState<any[]>([]);
+  const [complaintCategory, setComplaintCategory] = useState('Service');
+  const [complaintSubject, setComplaintSubject] = useState('');
+  const [complaintRef, setComplaintRef] = useState('');
+  const [complaintMessage, setComplaintMessage] = useState('');
+  const [isSubmittingComplaint, setIsSubmittingComplaint] = useState(false);
+  const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [newAddrLabel, setNewAddrLabel] = useState('Home');
   const [newAddrFull, setNewAddrFull] = useState('');
   const [newAddrPhone, setNewAddrPhone] = useState('');
@@ -247,6 +257,10 @@ export default function ProfilePage() {
         setActiveTab('tab-orders');
       } else if (window.location.hash.includes('myacs')) {
         setActiveTab('tab-myacs');
+      } else if (window.location.hash.includes('favorites')) {
+        setActiveTab('tab-favorites');
+      } else if (window.location.hash.includes('complaints')) {
+        setActiveTab('tab-complaints');
       }
     }
 
@@ -309,6 +323,16 @@ export default function ProfilePage() {
           fetch(`/api/installments?userId=${currentUid}`)
             .then((r) => r.json())
             .then((data) => { if (Array.isArray(data)) setInstallments(data); })
+            .catch(console.error);
+
+          fetch('/api/favorites')
+            .then((r) => (r.ok ? r.json() : []))
+            .then((data) => { if (Array.isArray(data)) setFavorites(data); })
+            .catch(console.error);
+
+          fetch('/api/complaints')
+            .then((r) => (r.ok ? r.json() : []))
+            .then((data) => { if (Array.isArray(data)) setComplaints(data); })
             .catch(console.error);
 
           fetch(`/api/addresses?userId=${currentUid}`)
@@ -1185,6 +1209,60 @@ export default function ProfilePage() {
             <li>
               <a
                 href="#"
+                onClick={(e) => { e.preventDefault(); changeTab('tab-favorites'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-favorites' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-favorites' ? '#e0f2fe' : 'transparent',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <i className="fa-solid fa-heart" style={{ width: '20px', textAlign: 'center', color: '#e11d48' }}></i>
+                {!isSidebarCollapsed && <span>Favorites</span>}
+                {!isSidebarCollapsed && favorites.length > 0 && (
+                  <span style={{ marginLeft: 'auto', background: '#e11d48', color: 'white', padding: '2px 7px', borderRadius: '999px', fontSize: '0.75rem' }}>
+                    {favorites.length}
+                  </span>
+                )}
+              </a>
+            </li>
+            <li>
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); changeTab('tab-complaints'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-complaints' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-complaints' ? '#e0f2fe' : 'transparent',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <i className="fa-solid fa-circle-exclamation" style={{ width: '20px', textAlign: 'center', color: '#f59e0b' }}></i>
+                {!isSidebarCollapsed && <span>Complaints</span>}
+                {!isSidebarCollapsed && complaints.length > 0 && (
+                  <span style={{ marginLeft: 'auto', background: '#f59e0b', color: 'white', padding: '2px 7px', borderRadius: '999px', fontSize: '0.75rem' }}>
+                    {complaints.length}
+                  </span>
+                )}
+              </a>
+            </li>
+            <li>
+              <a
+                href="#"
                 onClick={(e) => { e.preventDefault(); changeTab('tab-settings'); }}
                 style={{
                   display: 'flex',
@@ -1510,6 +1588,41 @@ export default function ProfilePage() {
                           >
                             <div className="product-image-wrapper">
                               {item.badge && <span className="product-badge">{item.badge}</span>}
+                              <button
+                                type="button"
+                                aria-label={favorites.some((f) => f.productId === item.id) ? 'Remove from favorites' : 'Add to favorites'}
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  const res = await fetch('/api/favorites', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ productId: item.id }),
+                                  });
+                                  if (res.ok) {
+                                    const updated = await fetch('/api/favorites').then((r) => (r.ok ? r.json() : []));
+                                    if (Array.isArray(updated)) setFavorites(updated);
+                                  }
+                                }}
+                                style={{
+                                  position: 'absolute',
+                                  top: '10px',
+                                  right: '10px',
+                                  zIndex: 5,
+                                  width: '32px',
+                                  height: '32px',
+                                  borderRadius: '50%',
+                                  border: '1px solid #e2e8f0',
+                                  background: favorites.some((f) => f.productId === item.id) ? '#fff1f2' : 'rgba(255,255,255,0.92)',
+                                  color: favorites.some((f) => f.productId === item.id) ? '#e11d48' : '#64748b',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                                }}
+                              >
+                                <i className={favorites.some((f) => f.productId === item.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'}></i>
+                              </button>
                               <img src={imgPlaceholder} alt={item.name} className="product-image" />
                               <div className="product-tag-row">
                                 {(item as any).horsepower && (
@@ -3498,6 +3611,334 @@ export default function ProfilePage() {
                     Update Password
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: FAVORITES */}
+          {activeTab === 'tab-favorites' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
+                    <i className="fa-solid fa-heart" style={{ color: '#e11d48', marginRight: '10px' }}></i>
+                    My Favorite Products
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                    Saved units &amp; parts — visible even when out of stock, with similar in-stock recommendations.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => changeTab('tab-dashboard')}
+                  className="btn"
+                  style={{ padding: '0.55rem 1rem', fontSize: '0.85rem' }}
+                >
+                  Browse Storefront
+                </button>
+              </div>
+
+              {favorites.length === 0 ? (
+                <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '3rem 1.5rem', textAlign: 'center' }}>
+                  <i className="fa-regular fa-heart" style={{ fontSize: '2.5rem', color: '#cbd5e1', marginBottom: '0.8rem' }}></i>
+                  <h3 style={{ margin: '0 0 0.4rem', color: '#0f172a' }}>No favorites saved yet</h3>
+                  <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>
+                    Tap the heart icon on any air conditioner or spare part to save it here.
+                  </p>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  {favorites.map((fav) => {
+                    const p = fav.product;
+                    if (!p) return null;
+                    return (
+                      <div key={fav.favoriteId} style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+                        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            style={{ width: '100px', height: '100px', objectFit: 'contain', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', flexShrink: 0 }}
+                          />
+                          <div style={{ flex: '1 1 240px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>{p.brand}</span>
+                              {p.horsepower && (
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '999px' }}>
+                                  {p.horsepower}
+                                </span>
+                              )}
+                              {fav.isOutOfStock ? (
+                                <span style={{ fontSize: '0.74rem', fontWeight: 700, background: '#fee2e2', color: '#b91c1c', padding: '2px 9px', borderRadius: '999px' }}>
+                                  <i className="fa-solid fa-circle-xmark" style={{ marginRight: '4px' }}></i>Out of Stock
+                                </span>
+                              ) : (
+                                <span style={{ fontSize: '0.74rem', fontWeight: 700, background: '#dcfce7', color: '#15803d', padding: '2px 9px', borderRadius: '999px' }}>
+                                  <i className="fa-solid fa-circle-check" style={{ marginRight: '4px' }}></i>In Stock ({fav.totalStock})
+                                </span>
+                              )}
+                            </div>
+                            <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>{p.name}</h3>
+                            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284c7' }}>
+                              ₱{Number(p.price).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                            <Link
+                              href={`/product/${p.slug || p.id}`}
+                              className="btn"
+                              style={{ padding: '0.55rem 1rem', fontSize: '0.84rem', textDecoration: 'none' }}
+                            >
+                              View Product
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch('/api/favorites', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ productId: p.id }),
+                                });
+                                setFavorites((prev) => prev.filter((item) => item.productId !== p.id));
+                              }}
+                              style={{
+                                padding: '0.55rem 0.9rem',
+                                borderRadius: '8px',
+                                border: '1px solid #fecdd3',
+                                background: '#fff1f2',
+                                color: '#e11d48',
+                                fontWeight: 600,
+                                fontSize: '0.84rem',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <i className="fa-solid fa-trash" style={{ marginRight: '5px' }}></i>Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Similar In-Stock Items (especially helpful when out of stock) */}
+                        {Array.isArray(fav.similarProducts) && fav.similarProducts.length > 0 && (
+                          <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1' }}>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: fav.isOutOfStock ? '#b45309' : '#475569', marginBottom: '0.65rem' }}>
+                              <i className="fa-solid fa-wand-magic-sparkles" style={{ marginRight: '6px' }}></i>
+                              {fav.isOutOfStock ? 'Currently Out of Stock — Similar In-Stock Alternatives:' : 'Similar In-Stock Items:'}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '0.75rem' }}>
+                              {fav.similarProducts.map((sim: any) => (
+                                <Link
+                                  key={sim.id}
+                                  href={`/product/${sim.slug || sim.id}`}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.65rem',
+                                    padding: '0.6rem',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    background: '#f8fafc',
+                                    textDecoration: 'none',
+                                    color: '#0f172a',
+                                  }}
+                                >
+                                  <img
+                                    src={sim.image}
+                                    alt={sim.name}
+                                    style={{ width: '48px', height: '48px', objectFit: 'contain', borderRadius: '6px', background: '#ffffff', flexShrink: 0 }}
+                                  />
+                                  <div style={{ minWidth: 0 }}>
+                                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7' }}>{sim.brand}</div>
+                                    <div style={{ fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sim.name}</div>
+                                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a' }}>₱{Number(sim.price).toLocaleString()}</div>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: COMPLAINTS */}
+          {activeTab === 'tab-complaints' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
+                  <i className="fa-solid fa-circle-exclamation" style={{ color: '#f59e0b', marginRight: '10px' }}></i>
+                  Customer Complaints &amp; Support
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                  Report an issue with your order, delivery, installation, or service and track admin responses.
+                </p>
+              </div>
+
+              {/* Submit Complaint Form */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!complaintSubject.trim() || !complaintMessage.trim()) return;
+                  setIsSubmittingComplaint(true);
+                  setComplaintFeedback(null);
+                  try {
+                    const res = await fetch('/api/complaints', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        category: complaintCategory,
+                        subject: complaintSubject,
+                        referenceNo: complaintRef || null,
+                        message: complaintMessage,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setComplaintFeedback({ type: 'error', text: data.error || 'Failed to submit complaint.' });
+                    } else {
+                      setComplaints((prev) => [data, ...prev]);
+                      setComplaintSubject('');
+                      setComplaintRef('');
+                      setComplaintMessage('');
+                      setComplaintFeedback({ type: 'success', text: `Complaint ${data.complaintNo} submitted. Our team will review it shortly.` });
+                    }
+                  } catch {
+                    setComplaintFeedback({ type: 'error', text: 'Network error submitting complaint.' });
+                  } finally {
+                    setIsSubmittingComplaint(false);
+                  }
+                }}
+                style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+              >
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Submit a New Complaint</h3>
+
+                {complaintFeedback && (
+                  <div style={{
+                    padding: '0.75rem 1rem',
+                    borderRadius: '10px',
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    background: complaintFeedback.type === 'success' ? '#dcfce7' : '#fee2e2',
+                    color: complaintFeedback.type === 'success' ? '#166534' : '#991b1b',
+                  }}>
+                    {complaintFeedback.text}
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.9rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Category</label>
+                    <select
+                      value={complaintCategory}
+                      onChange={(e) => setComplaintCategory(e.target.value)}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff', color: '#0f172a' }}
+                    >
+                      <option value="Service">AC Cleaning / Repair Service</option>
+                      <option value="Delivery">Delivery &amp; Installation</option>
+                      <option value="Product">Product Defect / Warranty</option>
+                      <option value="Technician">Technician Conduct</option>
+                      <option value="Billing">Billing / Installment</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Order / Job Ref # (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. ORD-1234 or DIS-5678"
+                      value={complaintRef}
+                      onChange={(e) => setComplaintRef(e.target.value)}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.9rem', color: '#0f172a' }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Subject *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Brief summary of your concern"
+                    value={complaintSubject}
+                    onChange={(e) => setComplaintSubject(e.target.value)}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.9rem', color: '#0f172a' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Complaint Details *</label>
+                  <textarea
+                    required
+                    rows={4}
+                    placeholder="Describe what happened so our admin team can resolve it quickly..."
+                    value={complaintMessage}
+                    onChange={(e) => setComplaintMessage(e.target.value)}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.9rem', color: '#0f172a' }}
+                  />
+                </div>
+
+                <div>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingComplaint}
+                    className="btn"
+                    style={{ padding: '0.7rem 1.4rem', fontWeight: 700, opacity: isSubmittingComplaint ? 0.6 : 1 }}
+                  >
+                    {isSubmittingComplaint ? 'Submitting...' : 'Submit Complaint'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Submitted Complaints History */}
+              <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem' }}>
+                <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+                  My Submitted Complaints ({complaints.length})
+                </h3>
+                {complaints.length === 0 ? (
+                  <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>You have not submitted any complaints.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                    {complaints.map((c) => {
+                      const badge =
+                        c.status === 'Resolved'
+                          ? { bg: '#dcfce7', color: '#166534' }
+                          : c.status === 'In Review'
+                          ? { bg: '#e0f2fe', color: '#075985' }
+                          : { bg: '#fef3c7', color: '#92400e' };
+                      return (
+                        <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', background: '#f8fafc' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '6px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.88rem' }}>{c.complaintNo}</span>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0284c7', background: '#e0f2fe', padding: '2px 8px', borderRadius: '999px' }}>{c.category}</span>
+                              {c.referenceNo && (
+                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Ref: {c.referenceNo}</span>
+                              )}
+                            </div>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', background: badge.bg, color: badge.color }}>
+                              {c.status}
+                            </span>
+                          </div>
+                          <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>{c.subject}</div>
+                          <p style={{ margin: 0, fontSize: '0.88rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '6px' }}>
+                            Submitted {new Date(c.createdAt).toLocaleString()}
+                          </div>
+                          {c.adminReply && (
+                            <div style={{ marginTop: '0.75rem', padding: '0.75rem', borderRadius: '8px', background: '#ffffff', border: '1px solid #bae6fd' }}>
+                              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0284c7', marginBottom: '3px' }}>
+                                <i className="fa-solid fa-reply" style={{ marginRight: '5px' }}></i>Admin Response:
+                              </div>
+                              <p style={{ margin: 0, fontSize: '0.85rem', color: '#0f172a' }}>{c.adminReply}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

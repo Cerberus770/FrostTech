@@ -56,6 +56,8 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewTab, setReviewTab] = useState<'read' | 'write'>('read');
   const [selectedCondition, setSelectedCondition] = useState<string>('');
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [isFavorited, setIsFavorited] = useState(false);
 
   const { isLoaded } = useJsApiLoader({
     id: 'google-map-script',
@@ -87,6 +89,9 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
     fetch('/api/products')
       .then(r => r.json())
       .then((dbProducts: any[]) => {
+        if (Array.isArray(dbProducts)) {
+          setAllProducts(dbProducts);
+        }
         const dbProd = dbProducts.find((dp: any) => dp.slug === id || dp.id === id);
         if (dbProd) {
           setProduct((prev: any) => {
@@ -97,10 +102,39 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
           if (dbProd.variants && dbProd.variants.length > 0) {
             setSelectedCondition(dbProd.variants[0].condition);
           }
+          if (sessionStorage.getItem('isLoggedIn') === 'true') {
+            fetch('/api/favorites')
+              .then(r => (r.ok ? r.json() : []))
+              .then((favs: any[]) => {
+                if (Array.isArray(favs)) {
+                  setIsFavorited(favs.some((f) => f.productId === dbProd.id));
+                }
+              })
+              .catch(() => {});
+          }
         }
       })
       .catch(() => { });
   }, [id]);
+
+  const handleToggleFavorite = async () => {
+    if (!product?.id) return;
+    if (sessionStorage.getItem('isLoggedIn') !== 'true') {
+      setShowAuthModal(true);
+      return;
+    }
+    const next = !isFavorited;
+    setIsFavorited(next);
+    try {
+      await fetch('/api/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: product.id }),
+      });
+    } catch {
+      setIsFavorited(!next);
+    }
+  };
 
   const handleSubmitReview = async () => {
     const userId = sessionStorage.getItem('userId');
@@ -768,10 +802,85 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
               <button className="btn" style={{ flex: 1, padding: '0.75rem', background: 'var(--accent-red)' }} onClick={handleBuyNow}>
                 Buy Now
               </button>
+              <button
+                type="button"
+                onClick={handleToggleFavorite}
+                title={isFavorited ? 'Remove from Favorites' : 'Save to Favorites'}
+                style={{
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: isFavorited ? '1.5px solid #e11d48' : '1.5px solid var(--border-color)',
+                  background: isFavorited ? '#fff1f2' : 'transparent',
+                  color: isFavorited ? '#e11d48' : 'var(--text-light)',
+                  cursor: 'pointer',
+                  fontSize: '1.1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <i className={isFavorited ? 'fa-solid fa-heart' : 'fa-regular fa-heart'}></i>
+              </button>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Similar In-Stock Items */}
+      {(() => {
+        const similarItems = allProducts
+          .filter((cand) => {
+            if (!product || cand.id === product.id) return false;
+            const stock = (cand.variants || []).reduce((s: number, v: any) => s + (v.stock || 0), 0);
+            if (stock <= 0) return false;
+            return (
+              cand.category === product.category ||
+              ((product as any).horsepower && cand.horsepower === (product as any).horsepower) ||
+              cand.brand === product.brand
+            );
+          })
+          .slice(0, 4);
+        if (similarItems.length === 0) return null;
+        return (
+          <section className="sub-container" style={{ marginBottom: '2.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-dark)' }}>
+                <i className="fa-solid fa-wand-magic-sparkles" style={{ color: 'var(--primary)', marginRight: '8px' }}></i>
+                Similar In-Stock Items
+              </h3>
+              <Link href="/" style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 600 }}>
+                Browse All &rarr;
+              </Link>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
+              {similarItems.map((sim) => (
+                <Link
+                  key={sim.id}
+                  href={`/product/${sim.slug || sim.id}`}
+                  style={{
+                    display: 'block',
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '14px',
+                    padding: '0.9rem',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                  }}
+                >
+                  <img
+                    src={sim.image}
+                    alt={sim.name}
+                    style={{ width: '100%', height: '130px', objectFit: 'contain', borderRadius: '8px', background: '#f8fafc', marginBottom: '0.65rem' }}
+                  />
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>{sim.brand}</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dark)', margin: '2px 0 6px' }}>{sim.name}</div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0284c7' }}>₱{Number(sim.price).toLocaleString()}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
 
       {/* Buy Modal - Multi-Step Checkout */}

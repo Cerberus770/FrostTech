@@ -366,7 +366,7 @@ export default function CustomerFeedbackAndProofsPage() {
 
   const avgFeedbackRating = feedbacks.length > 0
     ? (feedbacks.reduce((sum, f) => sum + (f.rating || 5), 0) / feedbacks.length).toFixed(1)
-    : '5.0';
+    : '0.0';
 
   return (
     <>
@@ -608,15 +608,23 @@ export default function CustomerFeedbackAndProofsPage() {
             ) : filteredFeedbacks.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '4rem 1rem', background: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
                 <i className="fa-solid fa-comment-slash" style={{ fontSize: '2.5rem', color: '#94a3b8', marginBottom: '1rem' }}></i>
-                <h3 style={{ color: '#0f172a', fontSize: '1.2rem', fontWeight: 700 }}>No feedback matches your filter</h3>
-                <p style={{ color: '#64748b', fontSize: '0.9rem' }}>Try clearing your search query or reset rating filters.</p>
-                <button
-                  type="button"
-                  onClick={() => { setFeedbackSearch(''); setFeedbackRatingFilter('ALL'); }}
-                  style={{ background: '#072a6b', color: '#ffffff', border: 'none', padding: '0.6rem 1.4rem', borderRadius: '8px', fontWeight: 700, marginTop: '1rem', cursor: 'pointer' }}
-                >
-                  Reset Filters
-                </button>
+                <h3 style={{ color: '#0f172a', fontSize: '1.2rem', fontWeight: 700 }}>
+                  {feedbacks.length === 0 ? 'No customer feedback yet' : 'No feedback matches your filter'}
+                </h3>
+                <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+                  {feedbacks.length === 0
+                    ? 'There are currently no feedback records in the database.'
+                    : 'Try clearing your search query or reset rating filters.'}
+                </p>
+                {feedbacks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setFeedbackSearch(''); setFeedbackRatingFilter('ALL'); }}
+                    style={{ background: '#072a6b', color: '#ffffff', border: 'none', padding: '0.6rem 1.4rem', borderRadius: '8px', fontWeight: 700, marginTop: '1rem', cursor: 'pointer' }}
+                  >
+                    Reset Filters
+                  </button>
+                )}
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.5rem' }}>
