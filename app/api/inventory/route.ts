@@ -122,8 +122,9 @@ export async function POST(request: NextRequest) {
 
     const item = await prisma.inventoryItem.create({ data: inventoryData });
 
-    // Automatic add to landing page / storefront as "Brand New"
-    const conditionLabel = 'Brand New';
+    // Automatic add to landing page / storefront as "Brand New" or "Second Hand"
+    const conditionLabel = body.condition === 'Second Hand' ? 'Second Hand' : 'Brand New';
+    const badgeLabel = conditionLabel === 'Second Hand' ? 'Used' : 'Brand New';
     const slug = (inventoryData.sku || inventoryData.model).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString().slice(-4);
 
     const existingProduct = await prisma.product.findFirst({
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
           images: images.length > 0 ? images : existingProduct.images,
           horsepower: inventoryData.horsepower || existingProduct.horsepower,
           description: inventoryData.description || existingProduct.description,
-          badge: 'Brand New',
+          badge: badgeLabel,
         },
       });
     } else {
@@ -170,8 +171,8 @@ export async function POST(request: NextRequest) {
           images: images,
           horsepower: inventoryData.horsepower,
           description: inventoryData.description,
-          badge: 'Brand New',
-          specs: inventoryData.horsepower ? [inventoryData.horsepower, 'Brand New', inventoryData.category] : ['Brand New', inventoryData.category],
+          badge: badgeLabel,
+          specs: inventoryData.horsepower ? [inventoryData.horsepower, conditionLabel, inventoryData.category] : [conditionLabel, inventoryData.category],
         },
       });
 
@@ -217,37 +218,70 @@ export async function PATCH(request: NextRequest) {
     if (auth.error) return auth.error;
 
     const body = await request.json();
-    const { id, ...data } = body;
+    const { id, discountPercent, removeDiscount, ...data } = body;
+
+    const existingItem = await prisma.inventoryItem.findUnique({ where: { id } });
+    if (!existingItem) {
+      return NextResponse.json({ error: 'Inventory item not found' }, { status: 404 });
+    }
+
+    const prod = await prisma.product.findFirst({
+      where: {
+        brand: { equals: existingItem.brand, mode: 'insensitive' },
+        name: { contains: existingItem.model, mode: 'insensitive' },
+      },
+      include: { variants: true },
+    });
+
+    let originalPriceToSave: number | null | undefined = undefined;
+    if (removeDiscount) {
+      const restoredPrice = prod?.originalPrice && prod.originalPrice > 0 ? prod.originalPrice : existingItem.price;
+      data.price = restoredPrice;
+      originalPriceToSave = null;
+    } else if (discountPercent !== undefined) {
+      const pct = Number(discountPercent);
+      if (isNaN(pct) || pct <= 0 || pct >= 100) {
+        return NextResponse.json({ error: 'Discount percentage must be between 1 and 99.' }, { status: 400 });
+      }
+      const basePrice = prod?.originalPrice && prod.originalPrice > existingItem.price ? prod.originalPrice : existingItem.price;
+      const newPrice = Math.round((basePrice * (1 - pct / 100)) * 100) / 100;
+      data.price = newPrice;
+      originalPriceToSave = basePrice;
+    }
+
     const item = await prisma.inventoryItem.update({
       where: { id },
       data,
     });
 
-    // If stock or price changed, sync with the corresponding product variant
-    if (data.stock !== undefined || data.price !== undefined) {
+    // If stock or price changed, sync with the corresponding product & variant
+    if (data.stock !== undefined || data.price !== undefined || originalPriceToSave !== undefined) {
       try {
-        const prod = await prisma.product.findFirst({
-          where: {
-            brand: { equals: item.brand, mode: 'insensitive' },
-            name: { contains: item.model, mode: 'insensitive' },
-          },
-          include: { variants: true },
-        });
-
-        if (prod && prod.variants && prod.variants.length > 0) {
-          const brandNew = prod.variants.find((v) => v.condition === 'Brand New') || prod.variants[0];
-          if (brandNew) {
-            await prisma.productVariant.update({
-              where: { id: brandNew.id },
+        if (prod) {
+          if (originalPriceToSave !== undefined || data.price !== undefined) {
+            await prisma.product.update({
+              where: { id: prod.id },
               data: {
-                ...(data.stock !== undefined ? { stock: parseInt(data.stock, 10) || 0 } : {}),
-                ...(data.price !== undefined ? { price: parseFloat(data.price) || brandNew.price } : {}),
+                ...(data.price !== undefined ? { price: parseFloat(data.price) } : {}),
+                ...(originalPriceToSave !== undefined ? { originalPrice: originalPriceToSave } : {}),
               },
             });
           }
+          if (prod.variants && prod.variants.length > 0) {
+            const targetVariant = prod.variants.find((v) => v.condition === 'Brand New') || prod.variants[0];
+            if (targetVariant) {
+              await prisma.productVariant.update({
+                where: { id: targetVariant.id },
+                data: {
+                  ...(data.stock !== undefined ? { stock: parseInt(data.stock, 10) || 0 } : {}),
+                  ...(data.price !== undefined ? { price: parseFloat(data.price) || targetVariant.price } : {}),
+                },
+              });
+            }
+          }
         }
       } catch (syncErr) {
-        console.error('Error syncing inventory stock to product variant:', syncErr);
+        console.error('Error syncing inventory stock/price to product variant:', syncErr);
       }
     }
 

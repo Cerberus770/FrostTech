@@ -221,13 +221,16 @@ export default function AdminDashboard() {
   // Add Product Modal & Multi-image state
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
   const [addItemType, setAddItemType] = useState<'AC' | 'SparePart'>('AC');
+  const [addAcCondition, setAddAcCondition] = useState<'Brand New' | 'Second Hand'>('Brand New');
   const [newProductSku, setNewProductSku] = useState('');
   const [newProductImages, setNewProductImages] = useState<string[]>([]);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
 
-  // View Item Description Modal
+  // View Item Description Modal & Discount
   const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const [viewingImageIndex, setViewingImageIndex] = useState(0);
+  const [discountPercentInput, setDiscountPercentInput] = useState('');
+  const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
 
   // POS State (Merged Storefront + Inventory + Discount)
   const [posCart, setPosCart] = useState<(InventoryItem & { cartQty: number })[]>([]);
@@ -621,9 +624,10 @@ export default function AdminDashboard() {
       return;
     }
 
+    const conditionLabel = addItemType === 'AC' ? addAcCondition : 'Brand New';
     const isConfirmed = await confirm({
       title: 'Add Product',
-      message: `Add ${brand} ${model} to inventory? It will automatically be marked Brand New and published to the storefront.`,
+      message: `Add ${brand} ${model} to inventory? It will automatically be marked ${conditionLabel} and published to the storefront.`,
       confirmText: 'Add Product',
     });
     if (!isConfirmed) return;
@@ -641,6 +645,7 @@ export default function AdminDashboard() {
           description: description || 'High quality cooling solution unit.',
           stock: stock || 0,
           price,
+          condition: conditionLabel,
           images: newProductImages.length > 0 ? newProductImages : ['https://via.placeholder.com/300'],
         }),
       });
@@ -9397,6 +9402,33 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              {addItemType === 'AC' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Unit Condition *</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    {(['Brand New', 'Second Hand'] as const).map((cond) => (
+                      <button
+                        key={cond}
+                        type="button"
+                        onClick={() => setAddAcCondition(cond)}
+                        style={{
+                          padding: '0.65rem 0.9rem',
+                          borderRadius: '8px',
+                          border: addAcCondition === cond ? '2px solid #0284c7' : '1.5px solid #cbd5e1',
+                          background: addAcCondition === cond ? '#e0f2fe' : '#ffffff',
+                          color: addAcCondition === cond ? '#0284c7' : '#475569',
+                          fontWeight: 700,
+                          fontSize: '0.88rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {cond === 'Brand New' ? '✨ Brand New' : '♻️ Second Hand'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>Item Description *</label>
                 <textarea
@@ -9519,7 +9551,7 @@ export default function AdminDashboard() {
                   Cancel
                 </button>
                 <button type="submit" disabled={isUploadingImages} className="btn" style={{ flex: 1, padding: '0.75rem', fontWeight: 800, opacity: isUploadingImages ? 0.5 : 1 }}>
-                  {addItemType === 'AC' ? 'Save & Publish Brand New AC' : 'Save & Add Spare Part'}
+                  {addItemType === 'AC' ? `Save & Publish ${addAcCondition} AC` : 'Save & Add Spare Part'}
                 </button>
               </div>
             </form>
@@ -9610,11 +9642,120 @@ export default function AdminDashboard() {
               <div><strong>Condition:</strong> Brand New</div>
             </div>
 
-            <div style={{ marginBottom: '1.5rem' }}>
+            <div style={{ marginBottom: '1.25rem' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>Description</label>
               <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.5, background: '#ffffff', padding: '0.8rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
                 {viewingItem.description || 'Brand new genuine cooling unit equipped with inverter technology for quiet, energy-saving performance.'}
               </p>
+            </div>
+
+            {/* Apply Discount Section */}
+            <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
+              <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#072a6b', marginBottom: '0.5rem' }}>
+                <i className="fa-solid fa-tags" style={{ color: '#0284c7', marginRight: '6px' }}></i>
+                Apply Discount (Inventory &amp; Storefront)
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  placeholder="Discount % (e.g. 10)"
+                  value={discountPercentInput}
+                  onChange={(e) => setDiscountPercentInput(e.target.value)}
+                  style={{
+                    flex: '1 1 130px',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1.5px solid #cbd5e1',
+                    fontSize: '0.86rem',
+                    color: '#0f172a',
+                    background: '#ffffff',
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isApplyingDiscount || !discountPercentInput}
+                  onClick={async () => {
+                    const pct = Number(discountPercentInput);
+                    if (isNaN(pct) || pct <= 0 || pct >= 100) {
+                      showAlert({ title: 'Invalid Discount', message: 'Enter a discount percentage between 1 and 99.', type: 'warning' });
+                      return;
+                    }
+                    setIsApplyingDiscount(true);
+                    try {
+                      const res = await fetch('/api/inventory', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: viewingItem.id, discountPercent: pct }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'Failed to apply discount');
+                      setViewingItem(data);
+                      setInventory((prev) => prev.map((it) => (it.id === data.id ? data : it)));
+                      setDiscountPercentInput('');
+                      showAlert({ title: 'Discount Applied', message: `${pct}% discount applied! New price: ₱${Number(data.price).toLocaleString()}`, type: 'success' });
+                    } catch (err: any) {
+                      showAlert({ title: 'Error', message: err.message || 'Failed to apply discount.', type: 'error' });
+                    } finally {
+                      setIsApplyingDiscount(false);
+                    }
+                  }}
+                  style={{
+                    padding: '0.55rem 0.9rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#0284c7',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: '0.84rem',
+                    cursor: 'pointer',
+                    opacity: isApplyingDiscount || !discountPercentInput ? 0.6 : 1,
+                  }}
+                >
+                  Apply Discount
+                </button>
+                <button
+                  type="button"
+                  disabled={isApplyingDiscount}
+                  onClick={async () => {
+                    setIsApplyingDiscount(true);
+                    try {
+                      const res = await fetch('/api/inventory', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: viewingItem.id, removeDiscount: true }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'Failed to remove discount');
+                      setViewingItem(data);
+                      setInventory((prev) => prev.map((it) => (it.id === data.id ? data : it)));
+                      showAlert({ title: 'Discount Removed', message: `Restored price to ₱${Number(data.price).toLocaleString()}.`, type: 'success' });
+                    } catch (err: any) {
+                      showAlert({ title: 'Error', message: err.message || 'Failed to remove discount.', type: 'error' });
+                    } finally {
+                      setIsApplyingDiscount(false);
+                    }
+                  }}
+                  style={{
+                    padding: '0.55rem 0.8rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#475569',
+                    fontWeight: 600,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Reset Price
+                </button>
+              </div>
+              {discountPercentInput && Number(discountPercentInput) > 0 && Number(discountPercentInput) < 100 && (
+                <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#0369a1', fontWeight: 600 }}>
+                  Preview discounted price: ₱{(Math.round(viewingItem.price * (1 - Number(discountPercentInput) / 100) * 100) / 100).toLocaleString()}
+                </div>
+              )}
             </div>
 
             <button onClick={() => setViewingItem(null)} className="btn btn-secondary" style={{ width: '100%' }}>
