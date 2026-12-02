@@ -61,8 +61,15 @@ export default function Header({ hideSearch = false }: { hideSearch?: boolean })
           sessionStorage.setItem('userName', `${authData.user.firstName} ${authData.user.lastName}`.trim());
           sessionStorage.setItem('userEmail', authData.user.email);
           sessionStorage.setItem('userRole', authData.user.role);
-        } else if (!loggedIn) {
+        } else {
           setIsLoggedIn(false);
+          sessionStorage.removeItem('isLoggedIn');
+          sessionStorage.removeItem('isCustomer');
+          sessionStorage.removeItem('userId');
+          sessionStorage.removeItem('userName');
+          sessionStorage.removeItem('userEmail');
+          sessionStorage.removeItem('userRole');
+          window.dispatchEvent(new Event('storage'));
         }
       })
       .catch(() => {});
