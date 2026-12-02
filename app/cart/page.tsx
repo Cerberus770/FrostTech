@@ -96,6 +96,58 @@ export default function CartPage() {
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [dbProducts, setDbProducts] = useState<any[]>([]);
   const [expiredNoticeCount, setExpiredNoticeCount] = useState(0);
+  const [favorites, setFavorites] = useState<any[]>([]);
+  const [showFavorites, setShowFavorites] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && sessionStorage.getItem('isLoggedIn') === 'true') {
+      fetch('/api/favorites')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => { if (Array.isArray(data)) setFavorites(data); })
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleAddFavoriteToCart = async (p: any) => {
+    const newItem: CartItem = {
+      id: Date.now(),
+      productId: p.id,
+      name: `${p.brand} ${p.name}`.trim(),
+      price: Number(p.price),
+      brand: p.brand,
+      image: p.image,
+      quantity: 1,
+      createdAt: new Date().toISOString(),
+    };
+    const existingIdx = cartItems.findIndex((c) => c.productId === p.id || c.name === newItem.name);
+    let updated: CartItem[];
+    if (existingIdx >= 0) {
+      updated = cartItems.map((c, i) => (i === existingIdx ? { ...c, quantity: c.quantity + 1 } : c));
+    } else {
+      updated = [...cartItems, newItem];
+    }
+    setCartItems(updated);
+    setSelectedItemIds((prev) => Array.from(new Set([...prev, updated[existingIdx >= 0 ? existingIdx : updated.length - 1].id])));
+    localStorage.setItem('frostTechCart', JSON.stringify(updated));
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event('cartUpdated'));
+
+    const userId = sessionStorage.getItem('userId');
+    if (userId) {
+      await fetch('/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          productId: p.id,
+          name: newItem.name,
+          price: newItem.price,
+          image: newItem.image,
+          quantity: 1,
+        }),
+      }).catch(() => {});
+    }
+  };
 
   const isItemExpired = (item: CartItem, currentTime: number = Date.now()) => {
     const rawTime = (item.notice3Days && item.notice3DaysAt) ? item.notice3DaysAt : (item.createdAt || item.addedAt);
@@ -630,19 +682,182 @@ FrostTech Representative: ______________  Date: ___________
           )}
         </h1>
 
-        {/* Continue Shopping - always visible at top */}
-        <Link href="/" style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          color: '#0284c7',
-          fontSize: '0.9rem',
-          fontWeight: 600,
-          marginBottom: '1.5rem',
-          textDecoration: 'none',
-        }}>
-          <i className="fa-solid fa-arrow-left"></i> Continue Shopping
-        </Link>
+        {/* Continue Shopping & Favorites Button */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem' }}>
+          <Link href="/" style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            color: '#0284c7',
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            textDecoration: 'none',
+          }}>
+            <i className="fa-solid fa-arrow-left"></i> Continue Shopping
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setShowFavorites((prev) => !prev)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.55rem 1rem',
+              borderRadius: '10px',
+              border: showFavorites ? '1.5px solid #e11d48' : '1.5px solid #cbd5e1',
+              background: showFavorites ? '#fff1f2' : '#ffffff',
+              color: showFavorites ? '#e11d48' : '#0f172a',
+              fontSize: '0.88rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+            }}
+          >
+            <i className="fa-solid fa-heart" style={{ color: '#e11d48' }}></i>
+            My Favorites ({favorites.length})
+          </button>
+        </div>
+
+        {/* Favorites Panel in Cart */}
+        {showFavorites && (
+          <div style={{
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '16px',
+            padding: '1.25rem',
+            marginBottom: '1.5rem',
+            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                <i className="fa-solid fa-heart" style={{ color: '#e11d48', marginRight: '8px' }}></i>
+                Saved Favorites ({favorites.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowFavorites(false)}
+                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '1.1rem' }}
+              >
+                &times;
+              </button>
+            </div>
+
+            {favorites.length === 0 ? (
+              <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem' }}>
+                No favorite items saved yet. Click the heart icon on any product to save it here (even if out of stock).
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {favorites.map((fav) => {
+                  const p = fav.product;
+                  if (!p) return null;
+                  return (
+                    <div key={fav.favoriteId} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem', background: '#f8fafc' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          style={{ width: '64px', height: '64px', objectFit: 'contain', borderRadius: '8px', background: '#ffffff', border: '1px solid #e2e8f0' }}
+                        />
+                        <div style={{ flex: '1 1 200px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>{p.brand}</span>
+                            {fav.isOutOfStock ? (
+                              <span style={{ fontSize: '0.7rem', fontWeight: 700, background: '#fee2e2', color: '#b91c1c', padding: '2px 8px', borderRadius: '999px' }}>
+                                Out of Stock
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: '0.7rem', fontWeight: 700, background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '999px' }}>
+                                In Stock ({fav.totalStock})
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>{p.name}</div>
+                          <div style={{ fontWeight: 800, color: '#0284c7', fontSize: '0.92rem' }}>₱{Number(p.price).toLocaleString()}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          {!fav.isOutOfStock && (
+                            <button
+                              type="button"
+                              onClick={() => handleAddFavoriteToCart(p)}
+                              className="btn btn-buy"
+                              style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
+                            >
+                              <i className="fa-solid fa-cart-plus" style={{ marginRight: '4px' }}></i> Add to Cart
+                            </button>
+                          )}
+                          <Link
+                            href={`/product/${p.slug || p.id}`}
+                            className="btn btn-secondary"
+                            style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem', textDecoration: 'none' }}
+                          >
+                            Details
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch('/api/favorites', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ productId: p.id }),
+                              });
+                              setFavorites((prev) => prev.filter((item) => item.productId !== p.id));
+                            }}
+                            style={{
+                              padding: '0.45rem 0.7rem',
+                              borderRadius: '8px',
+                              border: '1px solid #fecdd3',
+                              background: '#fff1f2',
+                              color: '#e11d48',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+
+                      {fav.isOutOfStock && Array.isArray(fav.similarProducts) && fav.similarProducts.length > 0 && (
+                        <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #cbd5e1' }}>
+                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#b45309', marginBottom: '0.5rem' }}>
+                            Similar In-Stock Items:
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                            {fav.similarProducts.map((sim: any) => (
+                              <Link
+                                key={sim.id}
+                                href={`/product/${sim.slug || sim.id}`}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '0.4rem 0.7rem',
+                                  borderRadius: '8px',
+                                  border: '1px solid #e2e8f0',
+                                  background: '#ffffff',
+                                  textDecoration: 'none',
+                                  color: '#0f172a',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                <span>{sim.brand} {sim.name}</span>
+                                <span style={{ color: '#0284c7', fontWeight: 800 }}>₱{Number(sim.price).toLocaleString()}</span>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 3-Day Reservation Policy Notice */}
         {cartItems.length > 0 && (
@@ -1365,9 +1580,9 @@ FrostTech Representative: ______________  Date: ___________
                       {method === 'Installment' && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', margin: '0.15rem 0 0' }}>6, 12, or 24 months — approval required</p>}
                     </div>
                     <i className={`fa-solid ${method === 'Cash on Delivery' ? 'fa-money-bill-wave' :
-                        method === 'Credit Card' ? 'fa-credit-card' :
-                          method === 'GCash / E-Wallet' ? 'fa-mobile-screen-button' :
-                            'fa-calendar-check'
+                      method === 'Credit Card' ? 'fa-credit-card' :
+                        method === 'GCash / E-Wallet' ? 'fa-mobile-screen-button' :
+                          'fa-calendar-check'
                       }`} style={{ color: checkoutPayment === method ? 'var(--primary)' : 'var(--text-light)', fontSize: '1.1rem' }}></i>
                   </label>
                 ))}
