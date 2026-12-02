@@ -81,6 +81,11 @@ export default function SignupPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nameRegex = /^[A-Za-z\s'-]+$/;
+    if (!nameRegex.test(firstName.trim()) || !nameRegex.test(lastName.trim())) {
+      setError('First and last name must contain alphabetical letters only (no numbers or symbols).');
+      return;
+    }
     if (password !== confirmPassword) {
       setError('Passwords do not match!');
       return;
@@ -275,7 +280,7 @@ export default function SignupPage() {
                   id="fname"
                   placeholder="First Name"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => setFirstName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))}
                   required
                 />
               </div>
@@ -286,7 +291,7 @@ export default function SignupPage() {
                   id="lname"
                   placeholder="Last Name"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => setLastName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))}
                   required
                 />
               </div>

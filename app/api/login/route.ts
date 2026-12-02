@@ -27,6 +27,13 @@ export async function POST(request: NextRequest) {
     if (action === 'signup') {
       // --- SIGNUP ---
       const { firstName, lastName, phone, role } = body;
+      const nameRegex = /^[A-Za-z\s'-]+$/;
+      if (!firstName || !lastName || !nameRegex.test(String(firstName).trim()) || !nameRegex.test(String(lastName).trim())) {
+        return NextResponse.json(
+          { error: 'First and last name must contain alphabetical letters only (no numbers or symbols).' },
+          { status: 400 }
+        );
+      }
 
       const existing = await prisma.user.findUnique({
         where: { email },

@@ -175,6 +175,11 @@ export default function AuthModal({
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nameRegex = /^[A-Za-z\s'-]+$/;
+    if (!nameRegex.test(firstName.trim()) || !nameRegex.test(lastName.trim())) {
+      setError('First and last name must contain alphabetical letters only (no numbers or symbols).');
+      return;
+    }
     if (!isSignupCaptcha) {
       setError('Please verify that you are not a robot before signing up.');
       return;
@@ -476,7 +481,7 @@ export default function AuthModal({
                     required
                     placeholder="Juan"
                     value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
+                    onChange={(e) => setFirstName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))}
                     style={{
                       width: '100%',
                       padding: '0.7rem 0.8rem',
@@ -497,7 +502,7 @@ export default function AuthModal({
                     required
                     placeholder="Dela Cruz"
                     value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
+                    onChange={(e) => setLastName(e.target.value.replace(/[^A-Za-z\s'-]/g, ''))}
                     style={{
                       width: '100%',
                       padding: '0.7rem 0.8rem',
