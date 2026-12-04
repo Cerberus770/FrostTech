@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 interface CustomerFeedback {
   id: string;
@@ -13,6 +14,7 @@ interface CustomerFeedback {
   serviceType?: string;
   rating: number;
   review: string;
+  imageUrl?: string | null;
   verified?: boolean;
   date?: string;
   createdAt?: string;
@@ -238,6 +240,8 @@ export default function CustomerFeedbackAndProofsPage() {
   const [formServiceType, setFormServiceType] = useState('Installment AC Purchase');
   const [formRating, setFormRating] = useState(5);
   const [formReview, setFormReview] = useState('');
+  const [formImageUrl, setFormImageUrl] = useState('');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [submitToast, setSubmitToast] = useState('');
 
   useEffect(() => {
@@ -312,6 +316,7 @@ export default function CustomerFeedbackAndProofsPage() {
           serviceType: formServiceType,
           rating: formRating,
           review: formReview,
+          imageUrl: formImageUrl || null,
         }),
       });
 
@@ -320,6 +325,7 @@ export default function CustomerFeedbackAndProofsPage() {
         setFeedbacks([newFb, ...feedbacks]);
         setShowFeedbackModal(false);
         setFormReview('');
+        setFormImageUrl('');
         setSubmitToast('Thank you! Your feedback has been posted successfully.');
         setTimeout(() => setSubmitToast(''), 4500);
       } else {
@@ -662,6 +668,18 @@ export default function CustomerFeedbackAndProofsPage() {
                     <p style={{ color: '#334155', fontSize: '0.92rem', lineHeight: 1.6, fontStyle: 'italic', margin: 0, flex: 1 }}>
                       &ldquo;{fb.review}&rdquo;
                     </p>
+
+                    {fb.imageUrl && (
+                      <div style={{ marginTop: '0.9rem', borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                        <a href={fb.imageUrl} target="_blank" rel="noopener noreferrer">
+                          <img
+                            src={fb.imageUrl}
+                            alt={`Feedback from ${fb.customerName}`}
+                            style={{ width: '100%', maxHeight: '220px', objectFit: 'cover', display: 'block' }}
+                          />
+                        </a>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1037,6 +1055,81 @@ export default function CustomerFeedbackAndProofsPage() {
                   placeholder="Tell us about the cooling performance, technician workmanship, installment approval, or delivery..."
                   style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', resize: 'vertical' }}
                 />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Attach Photo (Optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingImage}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setIsUploadingImage(true);
+                    try {
+                      if (sessionStorage.getItem('isLoggedIn') === 'true') {
+                        const url = await compressAndUploadImage(file, 'feedback', 1000);
+                        setFormImageUrl(url);
+                      } else {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          if (typeof reader.result === 'string') setFormImageUrl(reader.result);
+                          setIsUploadingImage(false);
+                        };
+                        reader.readAsDataURL(file);
+                        return;
+                      }
+                    } catch {
+                      // Fallback to data URL if upload endpoint rejects guest
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        if (typeof reader.result === 'string') setFormImageUrl(reader.result);
+                        setIsUploadingImage(false);
+                      };
+                      reader.readAsDataURL(file);
+                      return;
+                    }
+                    setIsUploadingImage(false);
+                  }}
+                  style={{ width: '100%', fontSize: '0.84rem' }}
+                />
+                {isUploadingImage && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#0284c7', fontWeight: 600 }}>
+                    Uploading image...
+                  </p>
+                )}
+                {formImageUrl && (
+                  <div style={{ marginTop: '0.6rem', position: 'relative', display: 'inline-block' }}>
+                    <img
+                      src={formImageUrl}
+                      alt="Feedback preview"
+                      style={{ maxHeight: '120px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFormImageUrl('')}
+                      style={{
+                        position: 'absolute',
+                        top: '4px',
+                        right: '4px',
+                        background: 'rgba(239, 68, 68, 0.9)',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '22px',
+                        height: '22px',
+                        cursor: 'pointer',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      &times;
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Submit Buttons */}

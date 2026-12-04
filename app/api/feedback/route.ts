@@ -13,11 +13,13 @@ async function ensureFeedbackSchema() {
         "serviceType" TEXT DEFAULT 'Installment AC Purchase',
         "rating" INTEGER NOT NULL DEFAULT 5,
         "review" TEXT NOT NULL,
+        "imageUrl" TEXT,
         "verified" BOOLEAN DEFAULT true,
         "date" TEXT,
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "customer_feedbacks" ADD COLUMN IF NOT EXISTS "imageUrl" TEXT;`);
   } catch (err) {
     console.error('ensureFeedbackSchema error:', err);
   }
@@ -51,6 +53,7 @@ export async function POST(request: NextRequest) {
     const serviceType = body.serviceType || 'AC Purchase / Installment';
     const rating = Math.min(5, Math.max(1, parseInt(body.rating, 10) || 5));
     const review = (body.review || '').trim();
+    const imageUrl = typeof body.imageUrl === 'string' && body.imageUrl.trim() ? body.imageUrl.trim() : null;
 
     if (!review) {
       return NextResponse.json({ error: 'Review text cannot be empty.' }, { status: 400 });
@@ -71,8 +74,8 @@ export async function POST(request: NextRequest) {
     });
 
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "customer_feedbacks" ("id", "customerName", "customerLocation", "customerAvatar", "unitModel", "serviceType", "rating", "review", "verified", "date")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);`,
+      `INSERT INTO "customer_feedbacks" ("id", "customerName", "customerLocation", "customerAvatar", "unitModel", "serviceType", "rating", "review", "imageUrl", "verified", "date")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);`,
       id,
       customerName,
       customerLocation,
@@ -81,6 +84,7 @@ export async function POST(request: NextRequest) {
       serviceType,
       rating,
       review,
+      imageUrl,
       true,
       dateStr
     );
@@ -94,6 +98,7 @@ export async function POST(request: NextRequest) {
       serviceType,
       rating,
       review,
+      imageUrl,
       verified: true,
       date: dateStr,
       createdAt: new Date(),
