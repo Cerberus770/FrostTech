@@ -119,8 +119,9 @@ export async function GET() {
       }
     }
 
-    // Self-healing: Ensure any missing catalog products from fallbackProducts are inserted
-    for (const fb of fallbackProducts) {
+    // Self-healing: Only seed fallbackProducts when the catalog is completely empty
+    if (prods.length === 0) {
+      for (const fb of fallbackProducts) {
       const exists = prods.some(
         p => p.slug === (fb.slug || fb.id) || p.name.toLowerCase() === fb.name.toLowerCase()
       );
@@ -157,6 +158,7 @@ export async function GET() {
           console.error('Failed to create missing product', fb.name, err);
         }
       }
+    }
     }
 
     // Self-healing: Ensure every product has variants and stock synced from inventory

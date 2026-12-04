@@ -14,7 +14,9 @@ export async function GET(request: NextRequest) {
   const actor = url.searchParams.get('actor') || undefined;
   const search = url.searchParams.get('search') || undefined;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = {
+    actorRole: { in: ['ADMIN', 'TECHNICIAN', 'CLERK', 'CI'] },
+  };
   if (entity) where.entity = entity;
   if (action) where.action = action;
   if (actor) where.actorRole = actor;

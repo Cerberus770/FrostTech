@@ -76,12 +76,14 @@ export async function POST(request: NextRequest) {
         lastName: user.lastName,
         role: user.role,
       };
-      recordAuditLog({
-        actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
-        actorRole: user.role, action: 'SIGNUP', entity: 'User', entityId: user.id,
-        details: `New ${user.role.toLowerCase()} account created.`,
-        ipAddress: getClientIp(request),
-      });
+      if (user.role !== 'CUSTOMER') {
+        recordAuditLog({
+          actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
+          actorRole: user.role, action: 'SIGNUP', entity: 'User', entityId: user.id,
+          details: `New ${user.role.toLowerCase()} account created.`,
+          ipAddress: getClientIp(request),
+        });
+      }
       const res = NextResponse.json(sessionPayload);
       return setSessionCookie(res, sessionPayload);
     }
@@ -104,22 +106,19 @@ export async function POST(request: NextRequest) {
       },
     });
     if (!user) {
-      recordAuditLog({
-        actorName: email, actorEmail: email, actorRole: 'UNKNOWN',
-        action: 'LOGIN_FAILED', entity: 'User', details: `Login failed — email not found.`,
-        ipAddress: getClientIp(request),
-      });
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) {
-      recordAuditLog({
-        actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
-        actorRole: user.role, action: 'LOGIN_FAILED', entity: 'User', entityId: user.id,
-        details: `Login failed — wrong password.`,
-        ipAddress: getClientIp(request),
-      });
+      if (user.role !== 'CUSTOMER') {
+        recordAuditLog({
+          actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
+          actorRole: user.role, action: 'LOGIN_FAILED', entity: 'User', entityId: user.id,
+          details: `Login failed — wrong password.`,
+          ipAddress: getClientIp(request),
+        });
+      }
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
@@ -134,12 +133,14 @@ export async function POST(request: NextRequest) {
       lastName: user.lastName,
       role: user.role,
     };
-    recordAuditLog({
-      actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
-      actorRole: user.role, action: 'LOGIN', entity: 'User', entityId: user.id,
-      details: `${user.role} logged in successfully.`,
-      ipAddress: getClientIp(request),
-    });
+    if (user.role !== 'CUSTOMER') {
+      recordAuditLog({
+        actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
+        actorRole: user.role, action: 'LOGIN', entity: 'User', entityId: user.id,
+        details: `${user.role} logged in successfully.`,
+        ipAddress: getClientIp(request),
+      });
+    }
     const res = NextResponse.json(sessionPayload);
     return setSessionCookie(res, sessionPayload);
   } catch (error: unknown) {

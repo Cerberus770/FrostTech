@@ -211,6 +211,25 @@ export async function POST(request: NextRequest) {
   }
 }
 
+async function findMatchingProducts(brand: string, model: string) {
+  const brandNorm = (brand || '').trim().toLowerCase();
+  const modelNorm = (model || '').trim().toLowerCase();
+  const candidates = await prisma.product.findMany({
+    where: { brand: { equals: brand, mode: 'insensitive' } },
+    include: { variants: true },
+  });
+  return candidates.filter((p) => {
+    const pName = (p.name || '').trim().toLowerCase();
+    const pFull = `${p.brand} ${p.name}`.trim().toLowerCase();
+    return (
+      pName === modelNorm ||
+      pName.includes(modelNorm) ||
+      modelNorm.includes(pName) ||
+      pFull === `${brandNorm} ${modelNorm}`.trim()
+    );
+  });
+}
+
 // PATCH /api/inventory - Update stock or details (ADMIN only)
 export async function PATCH(request: NextRequest) {
   try {
@@ -225,13 +244,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Inventory item not found' }, { status: 404 });
     }
 
-    const prod = await prisma.product.findFirst({
-      where: {
-        brand: { equals: existingItem.brand, mode: 'insensitive' },
-        name: { contains: existingItem.model, mode: 'insensitive' },
-      },
-      include: { variants: true },
-    });
+    const matchingProds = await findMatchingProducts(existingItem.brand, existingItem.model);
+    const prod = matchingProds[0] || null;
 
     let originalPriceToSave: number | null | undefined = undefined;
     if (removeDiscount) {
@@ -254,27 +268,26 @@ export async function PATCH(request: NextRequest) {
       data,
     });
 
-    // If stock or price changed, sync with the corresponding product & variant
+    // If stock or price changed, sync with all matching storefront products & variants
     if (data.stock !== undefined || data.price !== undefined || originalPriceToSave !== undefined) {
       try {
-        if (prod) {
+        for (const p of matchingProds) {
           if (originalPriceToSave !== undefined || data.price !== undefined) {
             await prisma.product.update({
-              where: { id: prod.id },
+              where: { id: p.id },
               data: {
                 ...(data.price !== undefined ? { price: parseFloat(data.price) } : {}),
                 ...(originalPriceToSave !== undefined ? { originalPrice: originalPriceToSave } : {}),
               },
             });
           }
-          if (prod.variants && prod.variants.length > 0) {
-            const targetVariant = prod.variants.find((v) => v.condition === 'Brand New') || prod.variants[0];
-            if (targetVariant) {
+          if (p.variants && p.variants.length > 0) {
+            for (const v of p.variants) {
               await prisma.productVariant.update({
-                where: { id: targetVariant.id },
+                where: { id: v.id },
                 data: {
                   ...(data.stock !== undefined ? { stock: parseInt(data.stock, 10) || 0 } : {}),
-                  ...(data.price !== undefined ? { price: parseFloat(data.price) || targetVariant.price } : {}),
+                  ...(data.price !== undefined ? { price: parseFloat(data.price) || v.price } : {}),
                 },
               });
             }
@@ -315,6 +328,19 @@ export async function DELETE(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
 
     const deleted = await prisma.inventoryItem.delete({ where: { id } });
+
+    // Also remove matching product(s) from storefront
+    try {
+      const matchingProds = await findMatchingProducts(deleted.brand, deleted.model);
+      for (const p of matchingProds) {
+        await prisma.productVariant.deleteMany({ where: { productId: p.id } });
+        await prisma.favorite.deleteMany({ where: { productId: p.id } });
+        await prisma.product.delete({ where: { id: p.id } });
+      }
+    } catch (syncErr) {
+      console.error('Error deleting matching storefront product:', syncErr);
+    }
+
     recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
