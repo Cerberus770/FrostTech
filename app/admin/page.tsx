@@ -3715,6 +3715,28 @@ export default function AdminDashboard() {
             <li>
               <a
                 href="#"
+                onClick={(e) => { e.preventDefault(); setActiveTab('tab-reports'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-reports' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-reports' ? '#e0f2fe' : 'transparent',
+                }}
+              >
+                <i className="fa-solid fa-chart-line" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
+                {!isAdminSidebarCollapsed && <span>Sales &amp; Invoices</span>}
+              </a>
+            </li>
+
+            <li>
+              <a
+                href="#"
                 onClick={(e) => { e.preventDefault(); setActiveTab('tab-installations'); }}
                 style={{
                   display: 'flex',
@@ -4073,28 +4095,6 @@ export default function AdminDashboard() {
               >
                 <i className="fa-solid fa-users-gear" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
                 {!isAdminSidebarCollapsed && <span>User Directory</span>}
-              </a>
-            </li>
-
-            <li>
-              <a
-                href="#"
-                onClick={(e) => { e.preventDefault(); setActiveTab('tab-reports'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  textDecoration: 'none',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  color: activeTab === 'tab-reports' ? '#0284c7' : '#475569',
-                  background: activeTab === 'tab-reports' ? '#e0f2fe' : 'transparent',
-                }}
-              >
-                <i className="fa-solid fa-chart-line" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
-                {!isAdminSidebarCollapsed && <span>Sales &amp; Invoices</span>}
               </a>
             </li>
 
