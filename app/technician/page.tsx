@@ -71,7 +71,7 @@ function parseCiMeta(issueStr: string = '') {
       }
       return parsed;
     }
-  } catch {}
+  } catch { }
   return {
     ciNotes: issueStr && !issueStr.startsWith('{') ? issueStr : '',
     fieldNotes: '',
@@ -148,6 +148,7 @@ export default function TechnicianDashboard() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
+  const [isTechSidebarCollapsed, setIsTechSidebarCollapsed] = useState(false);
 
   // Earnings & Income State
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -200,7 +201,7 @@ export default function TechnicianDashboard() {
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
-    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    await fetch('/api/logout', { method: 'POST' }).catch(() => { });
     sessionStorage.clear();
     router.push('/login');
   };
@@ -216,8 +217,8 @@ export default function TechnicianDashboard() {
       .then((data: DispatchItem[]) => {
         if (Array.isArray(data)) {
           // If assigned to tech, or show all if in demo mode
-          const myTasks = data.filter(d => 
-            !sessionName || 
+          const myTasks = data.filter(d =>
+            !sessionName ||
             d.assignedTechName?.toLowerCase().includes(sessionName.toLowerCase()) ||
             d.technicians?.some(t => `${t.firstName} ${t.lastName}`.toLowerCase().includes(sessionName.toLowerCase())) ||
             true // default show all assigned dispatch in demo
@@ -249,7 +250,7 @@ export default function TechnicianDashboard() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // Fetch Installments for Credit Investigation (CI)
     fetch('/api/installments')
@@ -557,7 +558,7 @@ export default function TechnicianDashboard() {
             status: 'COMPLETED',
             notes: `[SERVICE UPDATED TO ${invoiceServiceType}]: ${invoiceNotes}`
           })
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       setInvoiceSending(false);
@@ -565,6 +566,9 @@ export default function TechnicianDashboard() {
 
       if (res.ok) {
         const inv = await res.json();
+        setInvoices((prev) => [inv, ...prev]);
+        setTasks((prev) => prev.map((t) => (t.id === invoiceJob.id ? { ...t, status: 'COMPLETED', type: invoiceServiceType } : t)));
+        setMaintenanceTasks((prev) => prev.map((m) => (m.id === invoiceJob.id ? { ...m, status: 'Completed' } : m)));
         showAlert({
           title: 'Invoice Sent Successfully',
           message: `${invoiceType === 'ADMIN' ? 'Admin Invoice' : 'Customer Receipt'} generated!\n\nInvoice: ${inv.invoiceNo}\nService: ${invoiceServiceType}\nAmount: ₱${Number(invoiceAmount).toLocaleString()}`
@@ -656,50 +660,72 @@ export default function TechnicianDashboard() {
   const isDelivery = isAssignedTask;
 
   // Assigned Tasks = Store Pick Up Items + AC Deliveries & Installations
+  const parseJobDateMs = (job: any) => {
+    const raw = (job.scheduledDate || '').toString().trim().split(' ')[0] || job.createdAt || '';
+    const ts = raw ? new Date(raw).getTime() : NaN;
+    return isNaN(ts) ? Number.MAX_SAFE_INTEGER : ts;
+  };
+
+  const sortJobsByCompletionAndDate = (list: DispatchItem[], checkInvoiced = false) => {
+    return [...list].sort((a, b) => {
+      const aInvoiced = checkInvoiced && invoices.some((inv) => inv.dispatchId === a.id || inv.dispatchNo === a.dispatchNo);
+      const bInvoiced = checkInvoiced && invoices.some((inv) => inv.dispatchId === b.id || inv.dispatchNo === b.dispatchNo);
+      const aDone = a.status === 'COMPLETED' || a.status === 'Completed' || a.status === 'Delivered' || aInvoiced ? 1 : 0;
+      const bDone = b.status === 'COMPLETED' || b.status === 'Completed' || b.status === 'Delivered' || bInvoiced ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      return parseJobDateMs(a) - parseJobDateMs(b);
+    });
+  };
+
   const deliveryTasks = tasks.filter(t => isAssignedTask(t));
-  const filteredDeliveries = deliveryTasks.filter(t => {
-    if (deliveryFilter === 'All') return true;
-    if (deliveryFilter === 'Pick Up') return isPickupTask(t);
-    if (deliveryFilter === 'Delivery') return !isPickupTask(t);
-    if (deliveryFilter === 'Pending') return t.status === 'PENDING' || t.status === 'Assigned' || t.status === 'Ready for Pick Up';
-    if (deliveryFilter === 'In Progress') return t.status === 'ASSIGNED' || t.status === 'IN_PROGRESS' || t.status === 'Out for Delivery';
-    if (deliveryFilter === 'Completed') return t.status === 'COMPLETED' || t.status === 'Delivered';
-    return true;
-  });
+  const filteredDeliveries = sortJobsByCompletionAndDate(
+    deliveryTasks.filter(t => {
+      if (deliveryFilter === 'All') return true;
+      if (deliveryFilter === 'Pick Up') return isPickupTask(t);
+      if (deliveryFilter === 'Delivery') return !isPickupTask(t);
+      if (deliveryFilter === 'Pending') return t.status === 'PENDING' || t.status === 'Assigned' || t.status === 'Ready for Pick Up';
+      if (deliveryFilter === 'In Progress') return t.status === 'ASSIGNED' || t.status === 'IN_PROGRESS' || t.status === 'Out for Delivery';
+      if (deliveryFilter === 'Completed') return t.status === 'COMPLETED' || t.status === 'Delivered';
+      return true;
+    })
+  );
 
   // Services = Technical Services (Cleaning, Repair, Maintenance)
   const serviceDispatch = tasks.filter(t => !isAssignedTask(t));
   const normalizedMaintenance: DispatchItem[] = maintenanceTasks
     .filter(m => !isAssignedTask(m))
     .map(m => ({
-    id: m.id,
-    dispatchNo: m.scheduleNo,
-    type: m.serviceType,
-    name: m.name,
-    location: m.address,
-    item: m.item,
-    notes: `Maintenance Schedule: ${m.serviceType}`,
-    status: m.status,
-    scheduledDate: m.scheduledDate,
-    source: 'maintenance'
-  }));
+      id: m.id,
+      dispatchNo: m.scheduleNo,
+      type: m.serviceType,
+      name: m.name,
+      location: m.address,
+      item: m.item,
+      notes: `Maintenance Schedule: ${m.serviceType}`,
+      status: m.status,
+      scheduledDate: m.scheduledDate,
+      source: 'maintenance'
+    }));
 
   const allServiceJobs: DispatchItem[] = [...serviceDispatch, ...normalizedMaintenance];
 
-  const filteredServices = allServiceJobs.filter(s => {
-    if (serviceFilter === 'All') return true;
-    const typeLower = (s.type || '').toLowerCase();
-    if (serviceFilter === 'Maintenance') {
-      return typeLower.includes('maintenance') || s.source === 'maintenance';
-    }
-    if (serviceFilter === 'Cleaning') {
-      return typeLower.includes('clean') || typeLower.includes('wash');
-    }
-    if (serviceFilter === 'Repair') {
-      return typeLower.includes('repair') || typeLower.includes('recharge') || typeLower.includes('freon') || typeLower.includes('troubleshoot');
-    }
-    return true;
-  });
+  const filteredServices = sortJobsByCompletionAndDate(
+    allServiceJobs.filter(s => {
+      if (serviceFilter === 'All') return true;
+      const typeLower = (s.type || '').toLowerCase();
+      if (serviceFilter === 'Maintenance') {
+        return typeLower.includes('maintenance') || s.source === 'maintenance';
+      }
+      if (serviceFilter === 'Cleaning') {
+        return typeLower.includes('clean') || typeLower.includes('wash');
+      }
+      if (serviceFilter === 'Repair') {
+        return typeLower.includes('repair') || typeLower.includes('recharge') || typeLower.includes('freon') || typeLower.includes('troubleshoot');
+      }
+      return true;
+    }),
+    true
+  );
 
   // Stats calculation
   const totalJobsCount = tasks.length + maintenanceTasks.length;
@@ -1120,65 +1146,99 @@ export default function TechnicianDashboard() {
 
       {/* MAIN CONTAINER: SIDEBAR + CONTENT */}
       <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 65px)' }}>
-        
+
         {/* SIDEBAR NAVIGATION */}
         <aside
           className="tech-sidebar"
           style={{
-            width: '260px',
+            width: isTechSidebarCollapsed ? '78px' : '260px',
             background: '#ffffff',
             borderRight: '1px solid #e2e8f0',
-            padding: '1.5rem 1rem',
+            padding: isTechSidebarCollapsed ? '1rem 0.6rem' : '1.25rem 1rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1rem',
-            flexShrink: 0
+            gap: '0.75rem',
+            flexShrink: 0,
+            position: 'sticky',
+            top: '65px',
+            height: 'calc(100vh - 65px)',
+            overflowY: 'auto',
+            alignSelf: 'flex-start',
+            transition: 'width 0.2s ease',
           }}
         >
-          {/* Tech Profile Summary */}
-          <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: '#052e80', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.1rem' }}>
-              {techName.charAt(0)}
-            </div>
-            <div style={{ overflow: 'hidden' }}>
-              <strong style={{ fontSize: '0.9rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{techName}</strong>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
-                <span style={{ fontSize: '0.74rem', color: '#052e80', fontWeight: 600 }}>{techRank}</span>
-                {isCiOfficerTech && (
-                  <span
-                    style={{
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      fontSize: '0.64rem',
-                      fontWeight: 800,
-                      background: '#dcfce7',
-                      color: '#15803d',
-                      border: '1px solid #86efac',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                    }}
-                    title="Authorized Credit Investigator"
-                  >
-                    <i className="fa-solid fa-id-card-clip" style={{ fontSize: '0.6rem' }}></i> CI Officer
-                  </span>
-                )}
-              </div>
-            </div>
+          {/* Collapse Toggle Bar */}
+          <div style={{ display: 'flex', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-end' }}>
+            <button
+              type="button"
+              onClick={() => setIsTechSidebarCollapsed((prev) => !prev)}
+              title={isTechSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                color: '#475569',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <i className={`fa-solid ${isTechSidebarCollapsed ? 'fa-angles-right' : 'fa-angles-left'}`}></i>
+            </button>
           </div>
 
-          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', paddingLeft: '0.5rem', marginTop: '0.5rem' }}>
-            Menu Navigation
+          {/* Tech Profile Summary */}
+          <div style={{ padding: isTechSidebarCollapsed ? '0.5rem' : '0.75rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.75rem', marginBottom: '0.25rem' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#052e80', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.05rem', flexShrink: 0 }}>
+              {techName.charAt(0)}
+            </div>
+            {!isTechSidebarCollapsed && (
+              <div style={{ overflow: 'hidden' }}>
+                <strong style={{ fontSize: '0.9rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{techName}</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
+                  <span style={{ fontSize: '0.74rem', color: '#052e80', fontWeight: 600 }}>{techRank}</span>
+                  {isCiOfficerTech && (
+                    <span
+                      style={{
+                        padding: '1px 5px',
+                        borderRadius: '4px',
+                        fontSize: '0.64rem',
+                        fontWeight: 800,
+                        background: '#dcfce7',
+                        color: '#15803d',
+                        border: '1px solid #86efac',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                      title="Authorized Credit Investigator"
+                    >
+                      <i className="fa-solid fa-id-card-clip" style={{ fontSize: '0.6rem' }}></i> CI Officer
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+
+          {!isTechSidebarCollapsed && (
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', paddingLeft: '0.5rem' }}>
+              Menu Navigation
+            </div>
+          )}
 
           {/* TAB 1: DASHBOARD */}
           <button
             onClick={() => setActiveTab('dashboard')}
+            title="Dashboard"
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.85rem 1rem',
+              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'dashboard' ? '#d8e9fd' : 'transparent',
@@ -1192,21 +1252,24 @@ export default function TechnicianDashboard() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <i className="fa-solid fa-chart-line" style={{ width: '18px', color: activeTab === 'dashboard' ? '#052e80' : '#94a3b8' }}></i>
-              <span>Dashboard</span>
+              {!isTechSidebarCollapsed && <span>Dashboard</span>}
             </div>
-            <span style={{ fontSize: '0.75rem', background: activeTab === 'dashboard' ? '#052e80' : '#e2e8f0', color: activeTab === 'dashboard' ? '#ffffff' : '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-              {totalJobsCount}
-            </span>
+            {!isTechSidebarCollapsed && (
+              <span style={{ fontSize: '0.75rem', background: activeTab === 'dashboard' ? '#052e80' : '#e2e8f0', color: activeTab === 'dashboard' ? '#ffffff' : '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                {totalJobsCount}
+              </span>
+            )}
           </button>
 
           {/* TAB 2: ASSIGNED TASK (AC Deliveries) */}
           <button
             onClick={() => setActiveTab('assigned')}
+            title="Assigned Task"
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.85rem 1rem',
+              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'assigned' ? '#d8e9fd' : 'transparent',
@@ -1220,21 +1283,24 @@ export default function TechnicianDashboard() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <i className="fa-solid fa-truck" style={{ width: '18px', color: activeTab === 'assigned' ? '#052e80' : '#94a3b8' }}></i>
-              <span>Assigned Task</span>
+              {!isTechSidebarCollapsed && <span>Assigned Task</span>}
             </div>
-            <span style={{ fontSize: '0.75rem', background: '#38bdf8', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-              {deliveryTasks.length}
-            </span>
+            {!isTechSidebarCollapsed && (
+              <span style={{ fontSize: '0.75rem', background: '#38bdf8', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                {deliveryTasks.length}
+              </span>
+            )}
           </button>
 
           {/* TAB 3: SERVICES */}
           <button
             onClick={() => setActiveTab('services')}
+            title="Services"
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.85rem 1rem',
+              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'services' ? '#d8e9fd' : 'transparent',
@@ -1248,21 +1314,24 @@ export default function TechnicianDashboard() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <i className="fa-solid fa-screwdriver-wrench" style={{ width: '18px', color: activeTab === 'services' ? '#052e80' : '#94a3b8' }}></i>
-              <span>Services</span>
+              {!isTechSidebarCollapsed && <span>Services</span>}
             </div>
-            <span style={{ fontSize: '0.75rem', background: '#052e80', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-              {allServiceJobs.length}
-            </span>
+            {!isTechSidebarCollapsed && (
+              <span style={{ fontSize: '0.75rem', background: '#052e80', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                {allServiceJobs.length}
+              </span>
+            )}
           </button>
 
           {/* TAB 4: CREDIT INVESTIGATION (CI) */}
           <button
             onClick={() => setActiveTab('ci')}
+            title="Credit Investigation (CI)"
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.85rem 1rem',
+              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
               borderRadius: '10px',
               border: 'none',
               background: activeTab === 'ci' ? '#d8e9fd' : 'transparent',
@@ -1276,9 +1345,9 @@ export default function TechnicianDashboard() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <i className="fa-solid fa-id-card-clip" style={{ width: '18px', color: activeTab === 'ci' ? '#052e80' : '#94a3b8' }}></i>
-              <span>Credit Investigation (CI)</span>
+              {!isTechSidebarCollapsed && <span>Credit Investigation (CI)</span>}
             </div>
-            {pendingCiCount > 0 ? (
+            {!isTechSidebarCollapsed && (pendingCiCount > 0 ? (
               <span style={{ fontSize: '0.75rem', background: '#d97706', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
                 {pendingCiCount}
               </span>
@@ -1286,21 +1355,37 @@ export default function TechnicianDashboard() {
               <span style={{ fontSize: '0.75rem', background: '#e2e8f0', color: '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
                 {activeCiItems.length}
               </span>
-            )}
+            ))}
           </button>
 
           {/* Bottom Shift Info Card */}
-          <div style={{ marginTop: 'auto', background: '#f8fafc', padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#052e80', fontWeight: 700, marginBottom: '0.4rem' }}>
-              <i className="fa-regular fa-clock"></i> Today's Shift
+          <div
+            title="Today's Shift: 08:00 AM - 05:00 PM"
+            style={{
+              marginTop: 'auto',
+              background: '#f0f9ff',
+              padding: isTechSidebarCollapsed ? '0.65rem' : '0.9rem 1rem',
+              borderRadius: '12px',
+              border: '1px solid #bae6fd',
+              fontSize: '0.8rem',
+              textAlign: isTechSidebarCollapsed ? 'center' : 'left',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.5rem', color: '#052e80', fontWeight: 700, marginBottom: isTechSidebarCollapsed ? 0 : '0.35rem' }}>
+              <i className="fa-regular fa-clock"></i>
+              {!isTechSidebarCollapsed && <span>Today&apos;s Shift</span>}
             </div>
-            <p style={{ margin: 0, color: '#64748b' }}>08:00 AM - 05:00 PM</p>
-            <p style={{ margin: '0.2rem 0 0', color: '#16a34a', fontWeight: 600 }}>Active Dispatch Sync</p>
+            {!isTechSidebarCollapsed && (
+              <>
+                <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>08:00 AM - 05:00 PM</p>
+                <p style={{ margin: '0.2rem 0 0', color: '#16a34a', fontWeight: 700 }}>Active Dispatch Sync</p>
+              </>
+            )}
           </div>
         </aside>
 
         {/* CONTENT AREA */}
-        <main className="tech-main-content" style={{ flex: 1, padding: '2rem', overflowY: 'auto' }}>
+        <main className="tech-main-content" style={{ flex: 1, padding: '2rem', minWidth: 0 }}>
 
           {/* ======================================================== */}
           {/* TAB 1: DASHBOARD (Tech Stats + Monthly Calendar) */}
@@ -1645,7 +1730,7 @@ export default function TechnicianDashboard() {
 
               {/* MONTHLY CALENDAR GRID + SELECTED DAY DETAILS */}
               <div className="tech-calendar-container" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '1.5rem' }}>
-                
+
                 {/* CALENDAR FOR THE SCHEDULE MONTH */}
                 <div className="tech-calendar-card" style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -2759,10 +2844,10 @@ export default function TechnicianDashboard() {
                                     borderRadius: '4px',
                                     background:
                                       item.category === 'Delivery' ? '#e0f2fe' :
-                                      item.category === 'CI' ? '#fef3c7' : '#dcfce7',
+                                        item.category === 'CI' ? '#fef3c7' : '#dcfce7',
                                     color:
                                       item.category === 'Delivery' ? '#0369a1' :
-                                      item.category === 'CI' ? '#b45309' : '#15803d',
+                                        item.category === 'CI' ? '#b45309' : '#15803d',
                                     textTransform: 'uppercase'
                                   }}>
                                     {item.category}
@@ -2861,7 +2946,7 @@ export default function TechnicianDashboard() {
       {showInvoiceModal && invoiceJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-            
+
             {/* Modal Header */}
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderTopLeftRadius: '18px', borderTopRightRadius: '18px' }}>
               <div>
@@ -3077,7 +3162,7 @@ export default function TechnicianDashboard() {
       {showClientModal && selectedJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '620px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-            
+
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <i className="fa-solid fa-user-circle" style={{ color: '#052e80' }}></i>
