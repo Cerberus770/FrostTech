@@ -367,6 +367,7 @@ model Complaint {
   subject       String
   referenceNo   String?
   message       String
+  imageUrl      String?
   status        String   @default("Pending")
   adminReply    String?
   createdAt     DateTime @default(now())

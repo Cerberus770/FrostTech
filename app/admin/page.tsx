@@ -9068,6 +9068,17 @@ export default function AdminDashboard() {
                         </div>
                         <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>{c.subject}</div>
                         <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                        {c.imageUrl && (
+                          <div style={{ marginBottom: '0.75rem' }}>
+                            <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
+                              <img
+                                src={c.imageUrl}
+                                alt={`Complaint ${c.complaintNo}`}
+                                style={{ maxHeight: '160px', borderRadius: '10px', border: '1px solid #cbd5e1', objectFit: 'cover' }}
+                              />
+                            </a>
+                          </div>
+                        )}
 
                         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
                           <input

@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
     const subject = String(body.subject || '').trim();
     const referenceNo = body.referenceNo ? String(body.referenceNo).trim() : null;
     const message = String(body.message || '').trim();
+    const imageUrl = typeof body.imageUrl === 'string' && body.imageUrl.trim() ? body.imageUrl.trim() : null;
 
     if (!subject || !message) {
       return NextResponse.json(
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
         subject,
         referenceNo,
         message,
+        imageUrl,
         status: 'Pending',
       },
     });

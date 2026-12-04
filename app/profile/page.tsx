@@ -9,6 +9,7 @@ import AddressAutocomplete from '@/components/AddressAutocomplete';
 import { useConfirmModal } from '@/components/ConfirmModal';
 import { products as fallbackProducts } from '@/lib/products';
 import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 interface DBProduct {
   id: string;
@@ -140,7 +141,50 @@ export default function ProfilePage() {
   const [complaintRef, setComplaintRef] = useState('');
   const [complaintMessage, setComplaintMessage] = useState('');
   const [isSubmittingComplaint, setIsSubmittingComplaint] = useState(false);
+  const [complaintImageUrl, setComplaintImageUrl] = useState('');
+  const [isUploadingComplaintImage, setIsUploadingComplaintImage] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
+  const [manualArchivedOrderIds, setManualArchivedOrderIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('frostTechArchivedOrders') || '[]');
+      if (Array.isArray(saved)) setManualArchivedOrderIds(saved);
+    } catch {}
+  }, []);
+
+  const isOrderSuccessful = (order: any) => {
+    const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
+    const st = (order.status || '').toLowerCase();
+    return (
+      st === 'completed' ||
+      st === 'picked up' ||
+      st === 'delivered' ||
+      st === 'paid' ||
+      dispatchItem?.status?.toUpperCase() === 'COMPLETED'
+    );
+  };
+
+  const isOrderAutoArchived = (order: any) => {
+    if (!isOrderSuccessful(order)) return false;
+    const rawDate = order.updatedAt || order.createdAt || order.date;
+    if (!rawDate) return false;
+    const ts = new Date(rawDate).getTime();
+    if (isNaN(ts)) return false;
+    return Date.now() - ts >= 3 * 24 * 60 * 60 * 1000;
+  };
+
+  const isOrderArchived = (order: any) =>
+    isOrderAutoArchived(order) || manualArchivedOrderIds.includes(order.id);
+
+  const toggleManualArchiveOrder = (orderId: string) => {
+    setManualArchivedOrderIds((prev) => {
+      const next = prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId];
+      localStorage.setItem('frostTechArchivedOrders', JSON.stringify(next));
+      return next;
+    });
+  };
   const [newAddrLabel, setNewAddrLabel] = useState('Home');
   const [newAddrFull, setNewAddrFull] = useState('');
   const [newAddrPhone, setNewAddrPhone] = useState('');
@@ -1209,33 +1253,6 @@ export default function ProfilePage() {
             <li>
               <a
                 href="#"
-                onClick={(e) => { e.preventDefault(); changeTab('tab-favorites'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  textDecoration: 'none',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  color: activeTab === 'tab-favorites' ? '#0284c7' : '#475569',
-                  background: activeTab === 'tab-favorites' ? '#e0f2fe' : 'transparent',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <i className="fa-solid fa-heart" style={{ width: '20px', textAlign: 'center', color: '#e11d48' }}></i>
-                {!isSidebarCollapsed && <span>Favorites</span>}
-                {!isSidebarCollapsed && favorites.length > 0 && (
-                  <span style={{ marginLeft: 'auto', background: '#e11d48', color: 'white', padding: '2px 7px', borderRadius: '999px', fontSize: '0.75rem' }}>
-                    {favorites.length}
-                  </span>
-                )}
-              </a>
-            </li>
-            <li>
-              <a
-                href="#"
                 onClick={(e) => { e.preventDefault(); changeTab('tab-complaints'); }}
                 style={{
                   display: 'flex',
@@ -1286,7 +1303,7 @@ export default function ProfilePage() {
         </aside>
 
         {/* Main Content Area */}
-        <main className={`profile-content ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`} style={{ overflowY: 'auto' }}>
+        <main className={`profile-content ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
           {/* TAB 1: DASHBOARD -> STOREFRONT LANDING PAGE */}
           {activeTab === 'tab-dashboard' && (
             <div>
@@ -1684,15 +1701,54 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* TAB 2: MY ORDERS (WITH 3-DAY TIMER) */}
+          {/* TAB 2: MY ORDERS (WITH 3-DAY TIMER & AUTO-ARCHIVE) */}
           {activeTab === 'tab-orders' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#0f172a', fontWeight: 800 }}>My Orders</h2>
                   <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
-                    Track your orders, delivery dispatch, and installment application status.
+                    Track your orders, delivery dispatch, and installment status. Successful orders automatically archive after 3 days.
                   </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem', background: '#f1f5f9', padding: '4px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                  <button
+                    type="button"
+                    onClick={() => setOrdersView('active')}
+                    style={{
+                      padding: '0.5rem 0.95rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: ordersView === 'active' ? '#0284c7' : 'transparent',
+                      color: ordersView === 'active' ? '#ffffff' : '#475569',
+                      fontWeight: 700,
+                      fontSize: '0.84rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Active ({orders.filter((o) => !isOrderArchived(o)).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrdersView('archived')}
+                    style={{
+                      padding: '0.5rem 0.95rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: ordersView === 'archived' ? '#0284c7' : 'transparent',
+                      color: ordersView === 'archived' ? '#ffffff' : '#475569',
+                      fontWeight: 700,
+                      fontSize: '0.84rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <i className="fa-solid fa-box-archive"></i>
+                    Archive ({orders.filter((o) => isOrderArchived(o)).length})
+                  </button>
                 </div>
               </div>
 
@@ -1895,7 +1951,9 @@ export default function ProfilePage() {
                   })}
 
                   {/* Standard Store Orders */}
-                  {orders.map((order) => {
+                  {orders
+                    .filter((order) => (ordersView === 'archived' ? isOrderArchived(order) : !isOrderArchived(order)))
+                    .map((order) => {
                     const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
                     const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
                     const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
@@ -2023,6 +2081,38 @@ export default function ProfilePage() {
                                 </p>
                               )}
                             </div>
+                          </div>
+                        )}
+
+                        {isOrderSuccessful(order) && (
+                          <div style={{ marginTop: '0.9rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                              {isOrderAutoArchived(order)
+                                ? 'Auto-archived (completed over 3 days ago)'
+                                : 'Completed order (auto-archives after 3 days)'}
+                            </span>
+                            {!isOrderAutoArchived(order) && (
+                              <button
+                                type="button"
+                                onClick={() => toggleManualArchiveOrder(order.id)}
+                                style={{
+                                  padding: '0.4rem 0.85rem',
+                                  borderRadius: '8px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#f8fafc',
+                                  color: '#334155',
+                                  fontWeight: 600,
+                                  fontSize: '0.8rem',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                }}
+                              >
+                                <i className="fa-solid fa-box-archive"></i>
+                                {manualArchivedOrderIds.includes(order.id) ? 'Restore to Active' : 'Archive Order'}
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -3792,6 +3882,7 @@ export default function ProfilePage() {
                         subject: complaintSubject,
                         referenceNo: complaintRef || null,
                         message: complaintMessage,
+                        imageUrl: complaintImageUrl || null,
                       }),
                     });
                     const data = await res.json();
@@ -3802,6 +3893,7 @@ export default function ProfilePage() {
                       setComplaintSubject('');
                       setComplaintRef('');
                       setComplaintMessage('');
+                      setComplaintImageUrl('');
                       setComplaintFeedback({ type: 'success', text: `Complaint ${data.complaintNo} submitted. Our team will review it shortly.` });
                     }
                   } catch {
@@ -3880,11 +3972,73 @@ export default function ProfilePage() {
                 </div>
 
                 <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Attach Photo (Optional)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={isUploadingComplaintImage}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsUploadingComplaintImage(true);
+                      try {
+                        const url = await compressAndUploadImage(file, 'general', 1000);
+                        setComplaintImageUrl(url);
+                      } catch (err) {
+                        setComplaintFeedback({
+                          type: 'error',
+                          text: err instanceof Error ? err.message : 'Failed to upload complaint image.',
+                        });
+                      } finally {
+                        setIsUploadingComplaintImage(false);
+                      }
+                    }}
+                    style={{ width: '100%', fontSize: '0.85rem' }}
+                  />
+                  {isUploadingComplaintImage && (
+                    <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#0284c7', fontWeight: 600 }}>
+                      Uploading image...
+                    </p>
+                  )}
+                  {complaintImageUrl && (
+                    <div style={{ marginTop: '0.6rem', position: 'relative', display: 'inline-block' }}>
+                      <img
+                        src={complaintImageUrl}
+                        alt="Complaint preview"
+                        style={{ maxHeight: '120px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setComplaintImageUrl('')}
+                        style={{
+                          position: 'absolute',
+                          top: '4px',
+                          right: '4px',
+                          background: 'rgba(239, 68, 68, 0.9)',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '50%',
+                          width: '22px',
+                          height: '22px',
+                          cursor: 'pointer',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                        }}
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
                   <button
                     type="submit"
-                    disabled={isSubmittingComplaint}
+                    disabled={isSubmittingComplaint || isUploadingComplaintImage}
                     className="btn"
-                    style={{ padding: '0.7rem 1.4rem', fontWeight: 700, opacity: isSubmittingComplaint ? 0.6 : 1 }}
+                    style={{ padding: '0.7rem 1.4rem', fontWeight: 700, opacity: isSubmittingComplaint || isUploadingComplaintImage ? 0.6 : 1 }}
                   >
                     {isSubmittingComplaint ? 'Submitting...' : 'Submit Complaint'}
                   </button>
@@ -3923,6 +4077,17 @@ export default function ProfilePage() {
                           </div>
                           <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>{c.subject}</div>
                           <p style={{ margin: 0, fontSize: '0.88rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                          {c.imageUrl && (
+                            <div style={{ marginTop: '0.65rem' }}>
+                              <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
+                                <img
+                                  src={c.imageUrl}
+                                  alt={`Complaint ${c.complaintNo}`}
+                                  style={{ maxHeight: '150px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }}
+                                />
+                              </a>
+                            </div>
+                          )}
                           <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '6px' }}>
                             Submitted {new Date(c.createdAt).toLocaleString()}
                           </div>
