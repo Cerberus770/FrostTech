@@ -1206,7 +1206,7 @@ export default function TechnicianDashboard() {
       <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 72px)', alignItems: 'stretch' }}>
 
         {/* SIDEBAR NAVIGATION */}
-        <div style={{ background: '#ffffff', borderRight: '1px solid #e2e8f0', flexShrink: 0 }}>
+        <div className="tech-sidebar-wrap" style={{ background: '#ffffff', borderRight: '1px solid #e2e8f0', flexShrink: 0 }}>
         <aside
           className="tech-sidebar"
           style={{
