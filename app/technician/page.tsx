@@ -71,7 +71,7 @@ function parseCiMeta(issueStr: string = '') {
       }
       return parsed;
     }
-  } catch {}
+  } catch { }
   return {
     ciNotes: issueStr && !issueStr.startsWith('{') ? issueStr : '',
     fieldNotes: '',
@@ -259,7 +259,7 @@ export default function TechnicianDashboard() {
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
-    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    await fetch('/api/logout', { method: 'POST' }).catch(() => { });
     sessionStorage.clear();
     router.push('/login');
   };
@@ -275,8 +275,8 @@ export default function TechnicianDashboard() {
       .then((data: DispatchItem[]) => {
         if (Array.isArray(data)) {
           // If assigned to tech, or show all if in demo mode
-          const myTasks = data.filter(d => 
-            !sessionName || 
+          const myTasks = data.filter(d =>
+            !sessionName ||
             d.assignedTechName?.toLowerCase().includes(sessionName.toLowerCase()) ||
             d.technicians?.some(t => `${t.firstName} ${t.lastName}`.toLowerCase().includes(sessionName.toLowerCase())) ||
             true // default show all assigned dispatch in demo
@@ -308,7 +308,7 @@ export default function TechnicianDashboard() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // Fetch Installments for Credit Investigation (CI)
     fetch('/api/installments')
@@ -616,7 +616,7 @@ export default function TechnicianDashboard() {
             status: 'COMPLETED',
             notes: `[SERVICE UPDATED TO ${invoiceServiceType}]: ${invoiceNotes}`
           })
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       setInvoiceSending(false);
@@ -753,17 +753,17 @@ export default function TechnicianDashboard() {
   const normalizedMaintenance: DispatchItem[] = maintenanceTasks
     .filter(m => !isAssignedTask(m))
     .map(m => ({
-    id: m.id,
-    dispatchNo: m.scheduleNo,
-    type: m.serviceType,
-    name: m.name,
-    location: m.address,
-    item: m.item,
-    notes: `Maintenance Schedule: ${m.serviceType}`,
-    status: m.status,
-    scheduledDate: m.scheduledDate,
-    source: 'maintenance'
-  }));
+      id: m.id,
+      dispatchNo: m.scheduleNo,
+      type: m.serviceType,
+      name: m.name,
+      location: m.address,
+      item: m.item,
+      notes: `Maintenance Schedule: ${m.serviceType}`,
+      status: m.status,
+      scheduledDate: m.scheduledDate,
+      source: 'maintenance'
+    }));
 
   const allServiceJobs: DispatchItem[] = [...serviceDispatch, ...normalizedMaintenance];
 
@@ -1203,25 +1203,23 @@ export default function TechnicianDashboard() {
       </header>
 
       {/* MAIN CONTAINER: SIDEBAR + CONTENT */}
-      <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 65px)' }}>
-        
+      <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 72px)', alignItems: 'stretch' }}>
+
         {/* SIDEBAR NAVIGATION */}
+        <div style={{ background: '#ffffff', borderRight: '1px solid #e2e8f0', flexShrink: 0 }}>
         <aside
           className="tech-sidebar"
           style={{
             width: isTechSidebarCollapsed ? '78px' : '260px',
             background: '#ffffff',
-            borderRight: '1px solid #e2e8f0',
             padding: isTechSidebarCollapsed ? '1rem 0.6rem' : '1.25rem 1rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
-            flexShrink: 0,
             position: 'sticky',
-            top: '65px',
-            height: 'calc(100vh - 65px)',
+            top: '72px',
+            height: 'calc(100vh - 72px)',
             overflowY: 'auto',
-            alignSelf: 'flex-start',
             transition: 'width 0.2s ease',
           }}
         >
@@ -1441,6 +1439,7 @@ export default function TechnicianDashboard() {
             )}
           </div>
         </aside>
+        </div>
 
         {/* CONTENT AREA */}
         <main className="tech-main-content" style={{ flex: 1, padding: '2rem', minWidth: 0 }}>
@@ -1788,7 +1787,7 @@ export default function TechnicianDashboard() {
 
               {/* MONTHLY CALENDAR GRID + SELECTED DAY DETAILS */}
               <div className="tech-calendar-container" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '1.5rem' }}>
-                
+
                 {/* CALENDAR FOR THE SCHEDULE MONTH */}
                 <div className="tech-calendar-card" style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -2012,127 +2011,127 @@ export default function TechnicianDashboard() {
                 </div>
               ) : (
                 <>
-                <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                  {(() => {
-                    const totalPages = Math.max(1, Math.ceil(filteredDeliveries.length / TECH_ITEMS_PER_PAGE));
-                    const safePage = Math.min(Math.max(1, deliveryPage), totalPages);
-                    return filteredDeliveries.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
-                  })().map(job => {
-                    const isPickup = isPickupTask(job);
-                    const isCompleted = job.status === 'COMPLETED' || job.status === 'Delivered';
-                    const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Out for Delivery';
+                  <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                    {(() => {
+                      const totalPages = Math.max(1, Math.ceil(filteredDeliveries.length / TECH_ITEMS_PER_PAGE));
+                      const safePage = Math.min(Math.max(1, deliveryPage), totalPages);
+                      return filteredDeliveries.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
+                    })().map(job => {
+                      const isPickup = isPickupTask(job);
+                      const isCompleted = job.status === 'COMPLETED' || job.status === 'Delivered';
+                      const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Out for Delivery';
 
-                    return (
-                      <div
-                        key={job.id}
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '16px',
-                          border: '1px solid #e2e8f0',
-                          padding: '1.25rem',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#052e80', background: '#d8e9fd', padding: '3px 8px', borderRadius: '6px' }}>
-                                {job.dispatchNo || (isPickup ? 'DSP-PICKUP' : 'DSP-DELIVERY')}
-                              </span>
-                              {isPickup ? (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                  <i className="fa-solid fa-store" style={{ fontSize: '0.7rem' }}></i> Store Pick Up
+                      return (
+                        <div
+                          key={job.id}
+                          style={{
+                            background: '#ffffff',
+                            borderRadius: '16px',
+                            border: '1px solid #e2e8f0',
+                            padding: '1.25rem',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#052e80', background: '#d8e9fd', padding: '3px 8px', borderRadius: '6px' }}>
+                                  {job.dispatchNo || (isPickup ? 'DSP-PICKUP' : 'DSP-DELIVERY')}
                                 </span>
-                              ) : (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                  <i className="fa-solid fa-truck" style={{ fontSize: '0.7rem' }}></i> Delivery & Install
+                                {isPickup ? (
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <i className="fa-solid fa-store" style={{ fontSize: '0.7rem' }}></i> Store Pick Up
+                                  </span>
+                                ) : (
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <i className="fa-solid fa-truck" style={{ fontSize: '0.7rem' }}></i> Delivery & Install
+                                  </span>
+                                )}
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                  <i className="fa-solid fa-coins"></i> ₱{getJobIncome(job).toLocaleString()} Payout
                                 </span>
-                              )}
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                <i className="fa-solid fa-coins"></i> ₱{getJobIncome(job).toLocaleString()} Payout
-                              </span>
-                            </div>
-                            <span style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              padding: '3px 9px',
-                              borderRadius: '999px',
-                              background: isCompleted ? '#dcfce7' : isInProgress ? '#d8e9fd' : '#fef3c7',
-                              color: isCompleted ? '#166534' : isInProgress ? '#0369a1' : '#92400e'
-                            }}>
-                              {job.status}
-                            </span>
-                          </div>
-
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem' }}>
-                            {job.name}
-                          </h3>
-
-                          <div style={{ fontSize: '0.85rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.4rem' }}>
-                            <i className="fa-solid fa-location-dot" style={{ color: '#ef4444' }}></i>
-                            <span>{(job.location || '').split('| COORDS:')[0].trim()}</span>
-                          </div>
-
-                          <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0', margin: '0.75rem 0' }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#052e80' }}>
-                              <i className="fa-solid fa-fan" style={{ marginRight: '6px' }}></i>
-                              {job.item}
-                            </div>
-                            {job.horsepower && (
-                              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                                Horsepower: <strong>{job.horsepower}</strong>
                               </div>
-                            )}
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                              <i className="fa-regular fa-calendar-check" style={{ marginRight: '4px' }}></i>
-                              {isPickup ? 'Picked up schedule:' : 'Schedule:'} <strong>{job.scheduledDate || 'Immediate Dispatch'}</strong>
+                              <span style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                padding: '3px 9px',
+                                borderRadius: '999px',
+                                background: isCompleted ? '#dcfce7' : isInProgress ? '#d8e9fd' : '#fef3c7',
+                                color: isCompleted ? '#166534' : isInProgress ? '#0369a1' : '#92400e'
+                              }}>
+                                {job.status}
+                              </span>
                             </div>
+
+                            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem' }}>
+                              {job.name}
+                            </h3>
+
+                            <div style={{ fontSize: '0.85rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.4rem' }}>
+                              <i className="fa-solid fa-location-dot" style={{ color: '#ef4444' }}></i>
+                              <span>{(job.location || '').split('| COORDS:')[0].trim()}</span>
+                            </div>
+
+                            <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0', margin: '0.75rem 0' }}>
+                              <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#052e80' }}>
+                                <i className="fa-solid fa-fan" style={{ marginRight: '6px' }}></i>
+                                {job.item}
+                              </div>
+                              {job.horsepower && (
+                                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                                  Horsepower: <strong>{job.horsepower}</strong>
+                                </div>
+                              )}
+                              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                                <i className="fa-regular fa-calendar-check" style={{ marginRight: '4px' }}></i>
+                                {isPickup ? 'Picked up schedule:' : 'Schedule:'} <strong>{job.scheduledDate || 'Immediate Dispatch'}</strong>
+                              </div>
+                            </div>
+
+                            {job.notes && (
+                              <p style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', margin: '0 0 1rem' }}>
+                                Note: {job.notes}
+                              </p>
+                            )}
                           </div>
 
-                          {job.notes && (
-                            <p style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', margin: '0 0 1rem' }}>
-                              Note: {job.notes}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Action buttons */}
-                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
-                          <button
-                            onClick={() => { setSelectedJob(job); setShowClientModal(true); }}
-                            style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                          >
-                            <i className="fa-solid fa-map-pin" style={{ marginRight: '4px' }}></i> Client & Map
-                          </button>
-
-                          {isCompleted ? (
-                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: '#dcfce7', color: '#166534', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}>
-                              <i className="fa-solid fa-circle-check"></i> {isPickup ? 'Successfully Picked Up' : 'Delivered & Installed'}
-                            </div>
-                          ) : isInProgress ? (
+                          {/* Action buttons */}
+                          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
                             <button
-                              onClick={() => handleUpdateStatus(job.id, 'COMPLETED')}
-                              style={{ flex: 1, background: '#16a34a', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                              onClick={() => { setSelectedJob(job); setShowClientModal(true); }}
+                              style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
                             >
-                              <i className="fa-solid fa-check" style={{ marginRight: '4px' }}></i> {isPickup ? 'Confirm Unit Picked Up' : 'Mark Delivered & Installed'}
+                              <i className="fa-solid fa-map-pin" style={{ marginRight: '4px' }}></i> Client & Map
                             </button>
-                          ) : (
-                            <button
-                              onClick={() => handleUpdateStatus(job.id, 'IN_PROGRESS')}
-                              style={{ flex: 1, background: '#052e80', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                            >
-                              <i className={`fa-solid ${isPickup ? 'fa-box-open' : 'fa-play'}`} style={{ marginRight: '4px' }}></i> {isPickup ? 'Prepare Unit for Pick Up' : 'Start Delivery & Setup'}
-                            </button>
-                          )}
+
+                            {isCompleted ? (
+                              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: '#dcfce7', color: '#166534', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}>
+                                <i className="fa-solid fa-circle-check"></i> {isPickup ? 'Successfully Picked Up' : 'Delivered & Installed'}
+                              </div>
+                            ) : isInProgress ? (
+                              <button
+                                onClick={() => handleUpdateStatus(job.id, 'COMPLETED')}
+                                style={{ flex: 1, background: '#16a34a', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                              >
+                                <i className="fa-solid fa-check" style={{ marginRight: '4px' }}></i> {isPickup ? 'Confirm Unit Picked Up' : 'Mark Delivered & Installed'}
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleUpdateStatus(job.id, 'IN_PROGRESS')}
+                                style={{ flex: 1, background: '#052e80', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                              >
+                                <i className={`fa-solid ${isPickup ? 'fa-box-open' : 'fa-play'}`} style={{ marginRight: '4px' }}></i> {isPickup ? 'Prepare Unit for Pick Up' : 'Start Delivery & Setup'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {renderTechPagination(deliveryPage, filteredDeliveries.length, setDeliveryPage)}
+                      );
+                    })}
+                  </div>
+                  {renderTechPagination(deliveryPage, filteredDeliveries.length, setDeliveryPage)}
                 </>
               )}
             </div>
@@ -2185,116 +2184,116 @@ export default function TechnicianDashboard() {
                 </div>
               ) : (
                 <>
-                <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                  {(() => {
-                    const totalPages = Math.max(1, Math.ceil(filteredServices.length / TECH_ITEMS_PER_PAGE));
-                    const safePage = Math.min(Math.max(1, servicePage), totalPages);
-                    return filteredServices.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
-                  })().map(job => {
-                    const isCompleted = job.status === 'COMPLETED' || job.status === 'Completed';
-                    const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Scheduled';
+                  <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                    {(() => {
+                      const totalPages = Math.max(1, Math.ceil(filteredServices.length / TECH_ITEMS_PER_PAGE));
+                      const safePage = Math.min(Math.max(1, servicePage), totalPages);
+                      return filteredServices.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
+                    })().map(job => {
+                      const isCompleted = job.status === 'COMPLETED' || job.status === 'Completed';
+                      const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Scheduled';
 
-                    return (
-                      <div
-                        key={job.id}
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '16px',
-                          border: '1px solid #e2e8f0',
-                          padding: '1.25rem',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      return (
+                        <div
+                          key={job.id}
+                          style={{
+                            background: '#ffffff',
+                            borderRadius: '16px',
+                            border: '1px solid #e2e8f0',
+                            padding: '1.25rem',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span style={{
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  padding: '3px 8px',
+                                  borderRadius: '6px',
+                                  background: job.type.includes('Clean') ? '#dbeafe' : job.type.includes('Repair') ? '#fee2e2' : '#fef3c7',
+                                  color: job.type.includes('Clean') ? '#1d4ed8' : job.type.includes('Repair') ? '#b91c1c' : '#b45309'
+                                }}>
+                                  <i className="fa-solid fa-wrench" style={{ marginRight: '4px' }}></i>
+                                  {job.type}
+                                </span>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                  <i className="fa-solid fa-coins"></i> ₱{getJobIncome(job).toLocaleString()} Payout
+                                </span>
+                              </div>
                               <span style={{
                                 fontSize: '0.75rem',
                                 fontWeight: 700,
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                background: job.type.includes('Clean') ? '#dbeafe' : job.type.includes('Repair') ? '#fee2e2' : '#fef3c7',
-                                color: job.type.includes('Clean') ? '#1d4ed8' : job.type.includes('Repair') ? '#b91c1c' : '#b45309'
+                                padding: '3px 9px',
+                                borderRadius: '999px',
+                                background: isCompleted ? '#dcfce7' : isInProgress ? '#d8e9fd' : '#fef3c7',
+                                color: isCompleted ? '#166534' : isInProgress ? '#0369a1' : '#92400e'
                               }}>
-                                <i className="fa-solid fa-wrench" style={{ marginRight: '4px' }}></i>
-                                {job.type}
-                              </span>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                <i className="fa-solid fa-coins"></i> ₱{getJobIncome(job).toLocaleString()} Payout
+                                {job.status}
                               </span>
                             </div>
-                            <span style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              padding: '3px 9px',
-                              borderRadius: '999px',
-                              background: isCompleted ? '#dcfce7' : isInProgress ? '#d8e9fd' : '#fef3c7',
-                              color: isCompleted ? '#166534' : isInProgress ? '#0369a1' : '#92400e'
-                            }}>
-                              {job.status}
-                            </span>
-                          </div>
 
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem' }}>
-                            {job.name}
-                          </h3>
+                            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem' }}>
+                              {job.name}
+                            </h3>
 
-                          <div style={{ fontSize: '0.85rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.4rem' }}>
-                            <i className="fa-solid fa-location-dot" style={{ color: '#ef4444' }}></i>
-                            <span>{(job.location || '').split('| COORDS:')[0].trim()}</span>
-                          </div>
-
-                          <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0', margin: '0.75rem 0' }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#052e80' }}>
-                              <i className="fa-solid fa-fan" style={{ marginRight: '6px' }}></i>
-                              {job.item}
+                            <div style={{ fontSize: '0.85rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.4rem' }}>
+                              <i className="fa-solid fa-location-dot" style={{ color: '#ef4444' }}></i>
+                              <span>{(job.location || '').split('| COORDS:')[0].trim()}</span>
                             </div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                              <i className="fa-regular fa-calendar-check" style={{ marginRight: '4px' }}></i>
-                              Scheduled: <strong>{job.scheduledDate || 'Pending Schedule'}</strong>
+
+                            <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0', margin: '0.75rem 0' }}>
+                              <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#052e80' }}>
+                                <i className="fa-solid fa-fan" style={{ marginRight: '6px' }}></i>
+                                {job.item}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                                <i className="fa-regular fa-calendar-check" style={{ marginRight: '4px' }}></i>
+                                Scheduled: <strong>{job.scheduledDate || 'Pending Schedule'}</strong>
+                              </div>
                             </div>
+
+                            {job.notes && (
+                              <p style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', margin: '0 0 1rem' }}>
+                                Note: {job.notes}
+                              </p>
+                            )}
                           </div>
 
-                          {job.notes && (
-                            <p style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', margin: '0 0 1rem' }}>
-                              Note: {job.notes}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Actions */}
-                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
-                          <button
-                            onClick={() => { setSelectedJob(job); setShowClientModal(true); }}
-                            style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                          >
-                            <i className="fa-solid fa-circle-info" style={{ marginRight: '4px' }}></i> Client Info
-                          </button>
-
-                          {/* INVOICE BUTTON: ALLOWS CHANGING SERVICE TYPE */}
-                          {job.status === 'MODIFICATION_PENDING' ? (
-                            <span
-                              style={{ flex: 1, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                            >
-                              <i className="fa-solid fa-clock-rotate-left"></i> Mod Pending Admin
-                            </span>
-                          ) : (
+                          {/* Actions */}
+                          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
                             <button
-                              onClick={() => openInvoiceModal(job)}
-                              style={{ flex: 1, background: '#052e80', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                              onClick={() => { setSelectedJob(job); setShowClientModal(true); }}
+                              style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
                             >
-                              <i className="fa-solid fa-file-invoice" style={{ marginRight: '4px' }}></i> Invoice / Complete
+                              <i className="fa-solid fa-circle-info" style={{ marginRight: '4px' }}></i> Client Info
                             </button>
-                          )}
+
+                            {/* INVOICE BUTTON: ALLOWS CHANGING SERVICE TYPE */}
+                            {job.status === 'MODIFICATION_PENDING' ? (
+                              <span
+                                style={{ flex: 1, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                              >
+                                <i className="fa-solid fa-clock-rotate-left"></i> Mod Pending Admin
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => openInvoiceModal(job)}
+                                style={{ flex: 1, background: '#052e80', color: '#ffffff', border: 'none', padding: '0.5rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                              >
+                                <i className="fa-solid fa-file-invoice" style={{ marginRight: '4px' }}></i> Invoice / Complete
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {renderTechPagination(servicePage, filteredServices.length, setServicePage)}
+                      );
+                    })}
+                  </div>
+                  {renderTechPagination(servicePage, filteredServices.length, setServicePage)}
                 </>
               )}
             </div>
@@ -2916,10 +2915,10 @@ export default function TechnicianDashboard() {
                                     borderRadius: '4px',
                                     background:
                                       item.category === 'Delivery' ? '#e0f2fe' :
-                                      item.category === 'CI' ? '#fef3c7' : '#dcfce7',
+                                        item.category === 'CI' ? '#fef3c7' : '#dcfce7',
                                     color:
                                       item.category === 'Delivery' ? '#0369a1' :
-                                      item.category === 'CI' ? '#b45309' : '#15803d',
+                                        item.category === 'CI' ? '#b45309' : '#15803d',
                                     textTransform: 'uppercase'
                                   }}>
                                     {item.category}
@@ -3018,7 +3017,7 @@ export default function TechnicianDashboard() {
       {showInvoiceModal && invoiceJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-            
+
             {/* Modal Header */}
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderTopLeftRadius: '18px', borderTopRightRadius: '18px' }}>
               <div>
@@ -3234,7 +3233,7 @@ export default function TechnicianDashboard() {
       {showClientModal && selectedJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '620px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-            
+
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <i className="fa-solid fa-user-circle" style={{ color: '#052e80' }}></i>
