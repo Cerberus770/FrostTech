@@ -71,7 +71,7 @@ function parseCiMeta(issueStr: string = '') {
       }
       return parsed;
     }
-  } catch { }
+  } catch {}
   return {
     ciNotes: issueStr && !issueStr.startsWith('{') ? issueStr : '',
     fieldNotes: '',
@@ -259,7 +259,7 @@ export default function TechnicianDashboard() {
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
-    await fetch('/api/logout', { method: 'POST' }).catch(() => { });
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     sessionStorage.clear();
     router.push('/login');
   };
@@ -275,8 +275,8 @@ export default function TechnicianDashboard() {
       .then((data: DispatchItem[]) => {
         if (Array.isArray(data)) {
           // If assigned to tech, or show all if in demo mode
-          const myTasks = data.filter(d =>
-            !sessionName ||
+          const myTasks = data.filter(d => 
+            !sessionName || 
             d.assignedTechName?.toLowerCase().includes(sessionName.toLowerCase()) ||
             d.technicians?.some(t => `${t.firstName} ${t.lastName}`.toLowerCase().includes(sessionName.toLowerCase())) ||
             true // default show all assigned dispatch in demo
@@ -308,7 +308,7 @@ export default function TechnicianDashboard() {
           }
         }
       })
-      .catch(() => { });
+      .catch(() => {});
 
     // Fetch Installments for Credit Investigation (CI)
     fetch('/api/installments')
@@ -616,7 +616,7 @@ export default function TechnicianDashboard() {
             status: 'COMPLETED',
             notes: `[SERVICE UPDATED TO ${invoiceServiceType}]: ${invoiceNotes}`
           })
-        }).catch(() => { });
+        }).catch(() => {});
       }
 
       setInvoiceSending(false);
@@ -753,17 +753,17 @@ export default function TechnicianDashboard() {
   const normalizedMaintenance: DispatchItem[] = maintenanceTasks
     .filter(m => !isAssignedTask(m))
     .map(m => ({
-      id: m.id,
-      dispatchNo: m.scheduleNo,
-      type: m.serviceType,
-      name: m.name,
-      location: m.address,
-      item: m.item,
-      notes: `Maintenance Schedule: ${m.serviceType}`,
-      status: m.status,
-      scheduledDate: m.scheduledDate,
-      source: 'maintenance'
-    }));
+    id: m.id,
+    dispatchNo: m.scheduleNo,
+    type: m.serviceType,
+    name: m.name,
+    location: m.address,
+    item: m.item,
+    notes: `Maintenance Schedule: ${m.serviceType}`,
+    status: m.status,
+    scheduledDate: m.scheduledDate,
+    source: 'maintenance'
+  }));
 
   const allServiceJobs: DispatchItem[] = [...serviceDispatch, ...normalizedMaintenance];
 
@@ -1204,7 +1204,7 @@ export default function TechnicianDashboard() {
 
       {/* MAIN CONTAINER: SIDEBAR + CONTENT */}
       <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 65px)' }}>
-
+        
         {/* SIDEBAR NAVIGATION */}
         <aside
           className="tech-sidebar"
@@ -1788,7 +1788,7 @@ export default function TechnicianDashboard() {
 
               {/* MONTHLY CALENDAR GRID + SELECTED DAY DETAILS */}
               <div className="tech-calendar-container" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '1.5rem' }}>
-
+                
                 {/* CALENDAR FOR THE SCHEDULE MONTH */}
                 <div className="tech-calendar-card" style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -2916,10 +2916,10 @@ export default function TechnicianDashboard() {
                                     borderRadius: '4px',
                                     background:
                                       item.category === 'Delivery' ? '#e0f2fe' :
-                                        item.category === 'CI' ? '#fef3c7' : '#dcfce7',
+                                      item.category === 'CI' ? '#fef3c7' : '#dcfce7',
                                     color:
                                       item.category === 'Delivery' ? '#0369a1' :
-                                        item.category === 'CI' ? '#b45309' : '#15803d',
+                                      item.category === 'CI' ? '#b45309' : '#15803d',
                                     textTransform: 'uppercase'
                                   }}>
                                     {item.category}
@@ -3018,7 +3018,7 @@ export default function TechnicianDashboard() {
       {showInvoiceModal && invoiceJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-
+            
             {/* Modal Header */}
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderTopLeftRadius: '18px', borderTopRightRadius: '18px' }}>
               <div>
@@ -3234,7 +3234,7 @@ export default function TechnicianDashboard() {
       {showClientModal && selectedJob && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
           <div className="tech-modal-content" style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '620px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
-
+            
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <i className="fa-solid fa-user-circle" style={{ color: '#052e80' }}></i>
