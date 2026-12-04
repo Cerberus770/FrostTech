@@ -134,3 +134,43 @@ export async function sendInvoiceEmail(data: InvoiceEmailData) {
     throw error;
   }
 }
+
+export async function sendNotificationEmail(data: {
+  to: string;
+  subject?: string;
+  message: string;
+}) {
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPass = process.env.GMAIL_APP_PASSWORD;
+
+  if (!gmailUser || !gmailPass) {
+    console.warn('[GMAIL] GMAIL_USER or GMAIL_APP_PASSWORD not set. Notification email simulated.');
+    return { simulated: true, message: 'Email simulated (Gmail credentials not configured)' };
+  }
+
+  const safeSubject = data.subject?.trim() || 'FrostTech Notification';
+  const htmlBody = data.message.replace(/\n/g, '<br/>');
+
+  await transporter.sendMail({
+    from: `"FrostTech Cooling Solutions" <${gmailUser}>`,
+    to: data.to,
+    subject: safeSubject,
+    text: data.message,
+    html: `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #072a6b 0%, #0284c7 100%); padding: 24px; text-align: center;">
+          <h2 style="color: #ffffff; margin: 0; font-size: 20px;">FrostTech Cooling Solutions</h2>
+          <p style="color: rgba(255,255,255,0.85); margin: 6px 0 0; font-size: 13px;">${safeSubject}</p>
+        </div>
+        <div style="padding: 24px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+          ${htmlBody}
+        </div>
+        <div style="background: #f8fafc; padding: 14px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
+          &copy; ${new Date().getFullYear()} FrostTech Cooling Solutions. All rights reserved.
+        </div>
+      </div>
+    `,
+  });
+
+  return { simulated: false, message: 'Notification email sent via Gmail' };
+}

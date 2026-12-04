@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { sendNotificationEmail } from '@/lib/gmail';
 
 export async function POST(request: NextRequest) {
   try {
@@ -70,27 +70,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'SMS sent via Semaphore successfully', data }, { status: 200 });
     }
 
-    // Original simulated email handling for EMAIL_CUSTOMER
-    console.log('\n=========================================');
-    console.log(`[NOTIFICATION API] Sending Notification...`);
-    console.log(`Type: ${type}`);
-    console.log(`To: ${to}`);
-    if (subject) console.log(`Subject: ${subject}`);
-    console.log(`Message: \n${message}`);
-    
-    if (type === 'EMAIL_CUSTOMER') {
-      const user = await prisma.user.findUnique({ where: { email: to } });
-      if (user) {
-        console.log(`\n[EMAIL REMINDER API] Scheduling Follow-up Email...`);
-        console.log(`To Email: ${user.email}`);
-        console.log(`Reminder Subject: Reminder: ${subject}`);
-        console.log(`Reminder Message: Hi ${user.firstName}, this is a quick reminder regarding your upcoming FrostTech service.`);
-      }
+    // Send real Gmail notification for EMAIL_CUSTOMER (or any non-SMS email target)
+    if (type === 'EMAIL_CUSTOMER' || to.includes('@')) {
+      const emailResult = await sendNotificationEmail({
+        to,
+        subject: subject || 'FrostTech Notification',
+        message,
+      });
+      return NextResponse.json(
+        { success: true, simulated: emailResult.simulated, message: emailResult.message },
+        { status: 200 }
+      );
     }
-    
-    console.log('=========================================\n');
 
-    return NextResponse.json({ success: true, message: 'Notification sent successfully' }, { status: 200 });
+    return NextResponse.json({ success: true, message: 'Notification processed' }, { status: 200 });
 
   } catch (error) {
     console.error('Notification API Error:', error);
