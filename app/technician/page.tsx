@@ -162,9 +162,67 @@ export default function TechnicianDashboard() {
   const [selectedCiDetails, setSelectedCiDetails] = useState<InstallmentItem | null>(null);
   const [fieldNotesInputs, setFieldNotesInputs] = useState<Record<string, string>>({});
 
-  // Filters
+  // Filters & Pagination (8 per page)
   const [serviceFilter, setServiceFilter] = useState<'All' | 'Maintenance' | 'Cleaning' | 'Repair'>('All');
   const [deliveryFilter, setDeliveryFilter] = useState<'All' | 'Pick Up' | 'Delivery' | 'Pending' | 'In Progress' | 'Completed'>('All');
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [servicePage, setServicePage] = useState(1);
+  const TECH_ITEMS_PER_PAGE = 8;
+
+  const renderTechPagination = (currentPage: number, totalItems: number, setPage: (p: number) => void) => {
+    const totalPages = Math.max(1, Math.ceil(totalItems / TECH_ITEMS_PER_PAGE));
+    if (totalItems <= TECH_ITEMS_PER_PAGE) return null;
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    return (
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem', padding: '0.85rem 1.25rem', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>
+          Showing {(safePage - 1) * TECH_ITEMS_PER_PAGE + 1}&ndash;{Math.min(safePage * TECH_ITEMS_PER_PAGE, totalItems)} of {totalItems} (Page {safePage} of {totalPages})
+        </span>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => { setPage(safePage - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: safePage <= 1 ? '#f8fafc' : '#ffffff',
+              color: safePage <= 1 ? '#94a3b8' : '#0f172a',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              cursor: safePage <= 1 ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <i className="fa-solid fa-chevron-left"></i> Previous
+          </button>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => { setPage(safePage + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              border: 'none',
+              background: safePage >= totalPages ? '#cbd5e1' : '#052e80',
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              cursor: safePage >= totalPages ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            Next <i className="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   // Modals
   const [showClientModal, setShowClientModal] = useState(false);
@@ -1928,7 +1986,7 @@ export default function TechnicianDashboard() {
                   {(['All', 'Pick Up', 'Delivery', 'Pending', 'In Progress', 'Completed'] as const).map(f => (
                     <button
                       key={f}
-                      onClick={() => setDeliveryFilter(f)}
+                      onClick={() => { setDeliveryFilter(f); setDeliveryPage(1); }}
                       style={{
                         padding: '0.45rem 0.9rem',
                         borderRadius: '8px',
@@ -1953,8 +2011,13 @@ export default function TechnicianDashboard() {
                   <p style={{ fontSize: '0.85rem' }}>No pick up orders or AC deliveries match the current filter: <strong>{deliveryFilter}</strong></p>
                 </div>
               ) : (
+                <>
                 <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                  {filteredDeliveries.map(job => {
+                  {(() => {
+                    const totalPages = Math.max(1, Math.ceil(filteredDeliveries.length / TECH_ITEMS_PER_PAGE));
+                    const safePage = Math.min(Math.max(1, deliveryPage), totalPages);
+                    return filteredDeliveries.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
+                  })().map(job => {
                     const isPickup = isPickupTask(job);
                     const isCompleted = job.status === 'COMPLETED' || job.status === 'Delivered';
                     const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Out for Delivery';
@@ -2069,6 +2132,8 @@ export default function TechnicianDashboard() {
                     );
                   })}
                 </div>
+                {renderTechPagination(deliveryPage, filteredDeliveries.length, setDeliveryPage)}
+                </>
               )}
             </div>
           )}
@@ -2094,7 +2159,7 @@ export default function TechnicianDashboard() {
                   {(['All', 'Maintenance', 'Cleaning', 'Repair'] as const).map(f => (
                     <button
                       key={f}
-                      onClick={() => setServiceFilter(f)}
+                      onClick={() => { setServiceFilter(f); setServicePage(1); }}
                       style={{
                         padding: '0.45rem 1rem',
                         borderRadius: '8px',
@@ -2119,8 +2184,13 @@ export default function TechnicianDashboard() {
                   <p style={{ fontSize: '0.85rem' }}>No assigned jobs found under category: <strong>{serviceFilter}</strong></p>
                 </div>
               ) : (
+                <>
                 <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                  {filteredServices.map(job => {
+                  {(() => {
+                    const totalPages = Math.max(1, Math.ceil(filteredServices.length / TECH_ITEMS_PER_PAGE));
+                    const safePage = Math.min(Math.max(1, servicePage), totalPages);
+                    return filteredServices.slice((safePage - 1) * TECH_ITEMS_PER_PAGE, safePage * TECH_ITEMS_PER_PAGE);
+                  })().map(job => {
                     const isCompleted = job.status === 'COMPLETED' || job.status === 'Completed';
                     const isInProgress = job.status === 'ASSIGNED' || job.status === 'IN_PROGRESS' || job.status === 'Scheduled';
 
@@ -2224,6 +2294,8 @@ export default function TechnicianDashboard() {
                     );
                   })}
                 </div>
+                {renderTechPagination(servicePage, filteredServices.length, setServicePage)}
+                </>
               )}
             </div>
           )}
