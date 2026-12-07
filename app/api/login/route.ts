@@ -17,10 +17,65 @@ async function ensureDbColumns() {
   } catch {}
 }
 
+// Auto-seed default Admin, Technician, and Customer accounts if no ADMIN exists yet
+async function ensureDefaultAccounts() {
+  try {
+    const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+    if (adminCount > 0) return;
+
+    const [hashedAdmin, hashedTech, hashedCustomer] = await Promise.all([
+      bcrypt.hash('admin123', 10),
+      bcrypt.hash('tech123', 10),
+      bcrypt.hash('customer123', 10),
+    ]);
+
+    await prisma.user.upsert({
+      where: { email: 'admin@frostech.com' },
+      update: {},
+      create: {
+        email: 'admin@frostech.com',
+        password: hashedAdmin,
+        firstName: 'Frost',
+        lastName: 'Admin',
+        role: 'ADMIN',
+      },
+    });
+
+    await prisma.user.upsert({
+      where: { email: 'tech@frostech.com' },
+      update: {},
+      create: {
+        email: 'tech@frostech.com',
+        password: hashedTech,
+        firstName: 'Carlos',
+        lastName: 'Rivera',
+        role: 'TECHNICIAN',
+        techRank: 'Senior Tech',
+      },
+    });
+
+    await prisma.user.upsert({
+      where: { email: 'juan@example.com' },
+      update: {},
+      create: {
+        email: 'juan@example.com',
+        password: hashedCustomer,
+        firstName: 'Juan',
+        lastName: 'Dela Cruz',
+        phone: '09171234567',
+        role: 'CUSTOMER',
+      },
+    });
+  } catch (err) {
+    console.error('ensureDefaultAccounts error:', err);
+  }
+}
+
 // POST /api/login
 export async function POST(request: NextRequest) {
   try {
     await ensureDbColumns();
+    await ensureDefaultAccounts();
     const body = await request.json();
     const { email, password, action } = body;
 
@@ -89,12 +144,13 @@ export async function POST(request: NextRequest) {
     }
 
     // --- LOGIN ---
-    if (!email || !password) {
+    const cleanEmail = String(email || '').trim();
+    if (!cleanEmail || !password) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: cleanEmail, mode: 'insensitive' } },
       select: {
         id: true,
         email: true,
