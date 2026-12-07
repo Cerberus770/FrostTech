@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       for (const item of seedItems) {
         try {
           await prisma.inventoryItem.create({ data: item });
-        } catch {}
+        } catch { }
       }
 
       items = await prisma.inventoryItem.findMany({

@@ -1207,238 +1207,238 @@ export default function TechnicianDashboard() {
 
         {/* SIDEBAR NAVIGATION */}
         <div className="tech-sidebar-wrap" style={{ background: '#ffffff', borderRight: '1px solid #e2e8f0', flexShrink: 0 }}>
-        <aside
-          className="tech-sidebar"
-          style={{
-            width: isTechSidebarCollapsed ? '78px' : '260px',
-            background: '#ffffff',
-            padding: isTechSidebarCollapsed ? '1rem 0.6rem' : '1.25rem 1rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem',
-            position: 'sticky',
-            top: '72px',
-            height: 'calc(100vh - 72px)',
-            overflowY: 'auto',
-            transition: 'width 0.2s ease',
-          }}
-        >
-          {/* Collapse Toggle Bar */}
-          <div style={{ display: 'flex', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-end' }}>
-            <button
-              type="button"
-              onClick={() => setIsTechSidebarCollapsed((prev) => !prev)}
-              title={isTechSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                background: '#f8fafc',
-                color: '#475569',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <i className={`fa-solid ${isTechSidebarCollapsed ? 'fa-angles-right' : 'fa-angles-left'}`}></i>
-            </button>
-          </div>
-
-          {/* Tech Profile Summary */}
-          <div style={{ padding: isTechSidebarCollapsed ? '0.5rem' : '0.75rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.75rem', marginBottom: '0.25rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#052e80', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.05rem', flexShrink: 0 }}>
-              {techName.charAt(0)}
+          <aside
+            className="tech-sidebar"
+            style={{
+              width: isTechSidebarCollapsed ? '78px' : '260px',
+              background: '#ffffff',
+              padding: isTechSidebarCollapsed ? '1rem 0.6rem' : '1.25rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+              position: 'sticky',
+              top: '72px',
+              height: 'calc(100vh - 72px)',
+              overflowY: 'auto',
+              transition: 'width 0.2s ease',
+            }}
+          >
+            {/* Collapse Toggle Bar */}
+            <div style={{ display: 'flex', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setIsTechSidebarCollapsed((prev) => !prev)}
+                title={isTechSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  border: '1px solid #e2e8f0',
+                  background: '#f8fafc',
+                  color: '#475569',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <i className={`fa-solid ${isTechSidebarCollapsed ? 'fa-angles-right' : 'fa-angles-left'}`}></i>
+              </button>
             </div>
-            {!isTechSidebarCollapsed && (
-              <div style={{ overflow: 'hidden' }}>
-                <strong style={{ fontSize: '0.9rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{techName}</strong>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
-                  <span style={{ fontSize: '0.74rem', color: '#052e80', fontWeight: 600 }}>{techRank}</span>
-                  {isCiOfficerTech && (
-                    <span
-                      style={{
-                        padding: '1px 5px',
-                        borderRadius: '4px',
-                        fontSize: '0.64rem',
-                        fontWeight: 800,
-                        background: '#dcfce7',
-                        color: '#15803d',
-                        border: '1px solid #86efac',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px',
-                      }}
-                      title="Authorized Credit Investigator"
-                    >
-                      <i className="fa-solid fa-id-card-clip" style={{ fontSize: '0.6rem' }}></i> CI Officer
-                    </span>
-                  )}
+
+            {/* Tech Profile Summary */}
+            <div style={{ padding: isTechSidebarCollapsed ? '0.5rem' : '0.75rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.75rem', marginBottom: '0.25rem' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#052e80', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.05rem', flexShrink: 0 }}>
+                {techName.charAt(0)}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <div style={{ overflow: 'hidden' }}>
+                  <strong style={{ fontSize: '0.9rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{techName}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    <span style={{ fontSize: '0.74rem', color: '#052e80', fontWeight: 600 }}>{techRank}</span>
+                    {isCiOfficerTech && (
+                      <span
+                        style={{
+                          padding: '1px 5px',
+                          borderRadius: '4px',
+                          fontSize: '0.64rem',
+                          fontWeight: 800,
+                          background: '#dcfce7',
+                          color: '#15803d',
+                          border: '1px solid #86efac',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                        title="Authorized Credit Investigator"
+                      >
+                        <i className="fa-solid fa-id-card-clip" style={{ fontSize: '0.6rem' }}></i> CI Officer
+                      </span>
+                    )}
+                  </div>
                 </div>
+              )}
+            </div>
+
+            {!isTechSidebarCollapsed && (
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', paddingLeft: '0.5rem' }}>
+                Menu Navigation
               </div>
             )}
-          </div>
 
-          {!isTechSidebarCollapsed && (
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', paddingLeft: '0.5rem' }}>
-              Menu Navigation
-            </div>
-          )}
+            {/* TAB 1: DASHBOARD */}
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              title="Dashboard"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+                padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeTab === 'dashboard' ? '#d8e9fd' : 'transparent',
+                color: activeTab === 'dashboard' ? '#052e80' : '#475569',
+                fontWeight: activeTab === 'dashboard' ? 700 : 500,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+                borderLeft: activeTab === 'dashboard' ? '4px solid #052e80' : '4px solid transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <i className="fa-solid fa-chart-line" style={{ width: '18px', color: activeTab === 'dashboard' ? '#052e80' : '#94a3b8' }}></i>
+                {!isTechSidebarCollapsed && <span>Dashboard</span>}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <span style={{ fontSize: '0.75rem', background: activeTab === 'dashboard' ? '#052e80' : '#e2e8f0', color: activeTab === 'dashboard' ? '#ffffff' : '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {totalJobsCount}
+                </span>
+              )}
+            </button>
 
-          {/* TAB 1: DASHBOARD */}
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            title="Dashboard"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
-              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'dashboard' ? '#d8e9fd' : 'transparent',
-              color: activeTab === 'dashboard' ? '#052e80' : '#475569',
-              fontWeight: activeTab === 'dashboard' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              borderLeft: activeTab === 'dashboard' ? '4px solid #052e80' : '4px solid transparent'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <i className="fa-solid fa-chart-line" style={{ width: '18px', color: activeTab === 'dashboard' ? '#052e80' : '#94a3b8' }}></i>
-              {!isTechSidebarCollapsed && <span>Dashboard</span>}
-            </div>
-            {!isTechSidebarCollapsed && (
-              <span style={{ fontSize: '0.75rem', background: activeTab === 'dashboard' ? '#052e80' : '#e2e8f0', color: activeTab === 'dashboard' ? '#ffffff' : '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                {totalJobsCount}
-              </span>
-            )}
-          </button>
+            {/* TAB 2: ASSIGNED TASK (AC Deliveries) */}
+            <button
+              onClick={() => setActiveTab('assigned')}
+              title="Assigned Task"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+                padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeTab === 'assigned' ? '#d8e9fd' : 'transparent',
+                color: activeTab === 'assigned' ? '#052e80' : '#475569',
+                fontWeight: activeTab === 'assigned' ? 700 : 500,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+                borderLeft: activeTab === 'assigned' ? '4px solid #052e80' : '4px solid transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <i className="fa-solid fa-truck" style={{ width: '18px', color: activeTab === 'assigned' ? '#052e80' : '#94a3b8' }}></i>
+                {!isTechSidebarCollapsed && <span>Assigned Task</span>}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <span style={{ fontSize: '0.75rem', background: '#38bdf8', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {deliveryTasks.length}
+                </span>
+              )}
+            </button>
 
-          {/* TAB 2: ASSIGNED TASK (AC Deliveries) */}
-          <button
-            onClick={() => setActiveTab('assigned')}
-            title="Assigned Task"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
-              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'assigned' ? '#d8e9fd' : 'transparent',
-              color: activeTab === 'assigned' ? '#052e80' : '#475569',
-              fontWeight: activeTab === 'assigned' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              borderLeft: activeTab === 'assigned' ? '4px solid #052e80' : '4px solid transparent'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <i className="fa-solid fa-truck" style={{ width: '18px', color: activeTab === 'assigned' ? '#052e80' : '#94a3b8' }}></i>
-              {!isTechSidebarCollapsed && <span>Assigned Task</span>}
-            </div>
-            {!isTechSidebarCollapsed && (
-              <span style={{ fontSize: '0.75rem', background: '#38bdf8', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                {deliveryTasks.length}
-              </span>
-            )}
-          </button>
+            {/* TAB 3: SERVICES */}
+            <button
+              onClick={() => setActiveTab('services')}
+              title="Services"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+                padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeTab === 'services' ? '#d8e9fd' : 'transparent',
+                color: activeTab === 'services' ? '#052e80' : '#475569',
+                fontWeight: activeTab === 'services' ? 700 : 500,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+                borderLeft: activeTab === 'services' ? '4px solid #052e80' : '4px solid transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <i className="fa-solid fa-screwdriver-wrench" style={{ width: '18px', color: activeTab === 'services' ? '#052e80' : '#94a3b8' }}></i>
+                {!isTechSidebarCollapsed && <span>Services</span>}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <span style={{ fontSize: '0.75rem', background: '#052e80', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {allServiceJobs.length}
+                </span>
+              )}
+            </button>
 
-          {/* TAB 3: SERVICES */}
-          <button
-            onClick={() => setActiveTab('services')}
-            title="Services"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
-              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'services' ? '#d8e9fd' : 'transparent',
-              color: activeTab === 'services' ? '#052e80' : '#475569',
-              fontWeight: activeTab === 'services' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              borderLeft: activeTab === 'services' ? '4px solid #052e80' : '4px solid transparent'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <i className="fa-solid fa-screwdriver-wrench" style={{ width: '18px', color: activeTab === 'services' ? '#052e80' : '#94a3b8' }}></i>
-              {!isTechSidebarCollapsed && <span>Services</span>}
-            </div>
-            {!isTechSidebarCollapsed && (
-              <span style={{ fontSize: '0.75rem', background: '#052e80', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                {allServiceJobs.length}
-              </span>
-            )}
-          </button>
+            {/* TAB 4: CREDIT INVESTIGATION (CI) */}
+            <button
+              onClick={() => setActiveTab('ci')}
+              title="Credit Investigation (CI)"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+                padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeTab === 'ci' ? '#d8e9fd' : 'transparent',
+                color: activeTab === 'ci' ? '#052e80' : '#475569',
+                fontWeight: activeTab === 'ci' ? 700 : 500,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+                borderLeft: activeTab === 'ci' ? '4px solid #052e80' : '4px solid transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <i className="fa-solid fa-id-card-clip" style={{ width: '18px', color: activeTab === 'ci' ? '#052e80' : '#94a3b8' }}></i>
+                {!isTechSidebarCollapsed && <span>Credit Investigation (CI)</span>}
+              </div>
+              {!isTechSidebarCollapsed && (pendingCiCount > 0 ? (
+                <span style={{ fontSize: '0.75rem', background: '#d97706', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {pendingCiCount}
+                </span>
+              ) : (
+                <span style={{ fontSize: '0.75rem', background: '#e2e8f0', color: '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {activeCiItems.length}
+                </span>
+              ))}
+            </button>
 
-          {/* TAB 4: CREDIT INVESTIGATION (CI) */}
-          <button
-            onClick={() => setActiveTab('ci')}
-            title="Credit Investigation (CI)"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
-              padding: isTechSidebarCollapsed ? '0.8rem' : '0.85rem 1rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'ci' ? '#d8e9fd' : 'transparent',
-              color: activeTab === 'ci' ? '#052e80' : '#475569',
-              fontWeight: activeTab === 'ci' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              borderLeft: activeTab === 'ci' ? '4px solid #052e80' : '4px solid transparent'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <i className="fa-solid fa-id-card-clip" style={{ width: '18px', color: activeTab === 'ci' ? '#052e80' : '#94a3b8' }}></i>
-              {!isTechSidebarCollapsed && <span>Credit Investigation (CI)</span>}
+            {/* Bottom Shift Info Card */}
+            <div
+              title="Today's Shift: 08:00 AM - 05:00 PM"
+              style={{
+                marginTop: 'auto',
+                background: '#f0f9ff',
+                padding: isTechSidebarCollapsed ? '0.65rem' : '0.9rem 1rem',
+                borderRadius: '12px',
+                border: '1px solid #bae6fd',
+                fontSize: '0.8rem',
+                textAlign: isTechSidebarCollapsed ? 'center' : 'left',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.5rem', color: '#052e80', fontWeight: 700, marginBottom: isTechSidebarCollapsed ? 0 : '0.35rem' }}>
+                <i className="fa-regular fa-clock"></i>
+                {!isTechSidebarCollapsed && <span>Today&apos;s Shift</span>}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <>
+                  <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>08:00 AM - 05:00 PM</p>
+                  <p style={{ margin: '0.2rem 0 0', color: '#16a34a', fontWeight: 700 }}>Active Dispatch Sync</p>
+                </>
+              )}
             </div>
-            {!isTechSidebarCollapsed && (pendingCiCount > 0 ? (
-              <span style={{ fontSize: '0.75rem', background: '#d97706', color: '#ffffff', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                {pendingCiCount}
-              </span>
-            ) : (
-              <span style={{ fontSize: '0.75rem', background: '#e2e8f0', color: '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                {activeCiItems.length}
-              </span>
-            ))}
-          </button>
-
-          {/* Bottom Shift Info Card */}
-          <div
-            title="Today's Shift: 08:00 AM - 05:00 PM"
-            style={{
-              marginTop: 'auto',
-              background: '#f0f9ff',
-              padding: isTechSidebarCollapsed ? '0.65rem' : '0.9rem 1rem',
-              borderRadius: '12px',
-              border: '1px solid #bae6fd',
-              fontSize: '0.8rem',
-              textAlign: isTechSidebarCollapsed ? 'center' : 'left',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.5rem', color: '#052e80', fontWeight: 700, marginBottom: isTechSidebarCollapsed ? 0 : '0.35rem' }}>
-              <i className="fa-regular fa-clock"></i>
-              {!isTechSidebarCollapsed && <span>Today&apos;s Shift</span>}
-            </div>
-            {!isTechSidebarCollapsed && (
-              <>
-                <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>08:00 AM - 05:00 PM</p>
-                <p style={{ margin: '0.2rem 0 0', color: '#16a34a', fontWeight: 700 }}>Active Dispatch Sync</p>
-              </>
-            )}
-          </div>
-        </aside>
+          </aside>
         </div>
 
         {/* CONTENT AREA */}
