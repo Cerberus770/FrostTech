@@ -16,14 +16,15 @@ interface ConfirmModalProps {
   showCancel?: boolean;
   isPrompt?: boolean;
   promptPlaceholder?: string;
+  numericOnly?: boolean;
 }
 
 const iconMap: Record<ConfirmType, { icon: string; color: string; bg: string }> = {
   confirm: { icon: 'fa-solid fa-circle-question', color: '#009BD5', bg: 'rgba(0,155,213,0.15)' },
   success: { icon: 'fa-solid fa-circle-check', color: '#28a745', bg: 'rgba(40,167,69,0.15)' },
-  error:   { icon: 'fa-solid fa-circle-xmark', color: '#dc3545', bg: 'rgba(220,53,69,0.15)' },
+  error: { icon: 'fa-solid fa-circle-xmark', color: '#dc3545', bg: 'rgba(220,53,69,0.15)' },
   warning: { icon: 'fa-solid fa-triangle-exclamation', color: '#ff6b35', bg: 'rgba(255,107,53,0.15)' },
-  info:    { icon: 'fa-solid fa-circle-info', color: '#17a2b8', bg: 'rgba(23,162,184,0.15)' },
+  info: { icon: 'fa-solid fa-circle-info', color: '#17a2b8', bg: 'rgba(23,162,184,0.15)' },
 };
 
 export default function ConfirmModal({
@@ -38,6 +39,7 @@ export default function ConfirmModal({
   showCancel = true,
   isPrompt = false,
   promptPlaceholder = '',
+  numericOnly = false,
 }: ConfirmModalProps) {
   const [promptValue, setPromptValue] = useState('');
 
@@ -124,8 +126,13 @@ export default function ConfirmModal({
           <div style={{ marginBottom: '1.75rem' }}>
             <input
               type="text"
+              inputMode={numericOnly ? 'numeric' : undefined}
+              pattern={numericOnly ? '[0-9]*' : undefined}
               value={promptValue}
-              onChange={(e) => setPromptValue(e.target.value)}
+              onChange={(e) => {
+                const next = numericOnly ? e.target.value.replace(/\D/g, '') : e.target.value;
+                setPromptValue(next);
+              }}
               placeholder={promptPlaceholder}
               autoFocus
               style={{
@@ -141,6 +148,13 @@ export default function ConfirmModal({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && onConfirm) {
                   onConfirm(promptValue);
+                  return;
+                }
+                if (numericOnly) {
+                  const allowed = ['Backspace', 'Delete', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+                  if (!e.ctrlKey && !e.metaKey && !allowed.includes(e.key) && !/^\d$/.test(e.key)) {
+                    e.preventDefault();
+                  }
                 }
               }}
             />
@@ -221,6 +235,7 @@ export function useConfirmModal() {
     showCancel: boolean;
     isPrompt: boolean;
     promptPlaceholder: string;
+    numericOnly?: boolean;
     promptValue: string;
     onConfirm?: (value?: string) => void;
   }>({
@@ -293,6 +308,7 @@ export function useConfirmModal() {
     type?: ConfirmType;
     confirmText?: string;
     cancelText?: string;
+    numericOnly?: boolean;
   }): Promise<string | null> => {
     return new Promise((resolve) => {
       setState({
@@ -305,6 +321,7 @@ export function useConfirmModal() {
         showCancel: true,
         isPrompt: true,
         promptPlaceholder: opts.placeholder || 'Type here...',
+        numericOnly: opts.numericOnly || false,
         promptValue: '',
         onConfirm: (val) => {
           setState(s => ({ ...s, show: false }));
@@ -329,6 +346,7 @@ export function useConfirmModal() {
       showCancel={state.showCancel}
       isPrompt={state.isPrompt}
       promptPlaceholder={state.promptPlaceholder}
+      numericOnly={state.numericOnly}
       onConfirm={(val) => {
         if (state.onConfirm) state.onConfirm(val);
       }}

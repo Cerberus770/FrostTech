@@ -671,10 +671,14 @@ export default function AdminDashboard() {
       title: 'Restock Inventory',
       message: `Enter quantity to add to stock for ${item.brand} ${item.model}:`,
       placeholder: 'Quantity',
+      numericOnly: true,
     });
     if (!qtyStr) return;
     const qty = parseInt(qtyStr, 10);
-    if (isNaN(qty) || qty <= 0) return alert('Invalid quantity.');
+    if (isNaN(qty) || qty <= 0) {
+      showAlert({ title: 'Invalid Quantity', message: 'Please enter a valid whole number greater than 0.', type: 'warning' });
+      return;
+    }
 
     try {
       const res = await fetch('/api/inventory', {
