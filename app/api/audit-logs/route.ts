@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { ensureAuditSchema } from '@/lib/audit';
 
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request, ['ADMIN']);
   if (auth.error) return auth.error;
+
+  await ensureAuditSchema();
 
   const url = new URL(request.url);
   const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
