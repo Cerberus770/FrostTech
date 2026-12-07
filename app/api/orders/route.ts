@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         notice3DaysAt: body.notice3Days ? new Date() : null,
       },
     });
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email, actorRole: auth.user.role,
       action: 'CREATE', entity: 'Order', entityId: order.id,
@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest) {
       data,
     });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email, actorRole: auth.user.role,
       action: 'UPDATE', entity: 'Order', entityId: id,

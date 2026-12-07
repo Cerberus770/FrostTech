@@ -5,7 +5,7 @@ import { recordAuditLog, getClientIp } from '@/lib/audit';
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (user && user.role !== 'CUSTOMER') {
-    recordAuditLog({
+    await recordAuditLog({
       actorId: user.id,
       actorName: `${user.firstName} ${user.lastName}`,
       actorEmail: user.email,

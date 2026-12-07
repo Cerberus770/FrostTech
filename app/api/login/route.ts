@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
         role: user.role,
       };
       if (user.role !== 'CUSTOMER') {
-        recordAuditLog({
+        await recordAuditLog({
           actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
           actorRole: user.role, action: 'SIGNUP', entity: 'User', entityId: user.id,
           details: `New ${user.role.toLowerCase()} account created.`,
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) {
       if (user.role !== 'CUSTOMER') {
-        recordAuditLog({
+        await recordAuditLog({
           actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
           actorRole: user.role, action: 'LOGIN_FAILED', entity: 'User', entityId: user.id,
           details: `Login failed — wrong password.`,
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       role: user.role,
     };
     if (user.role !== 'CUSTOMER') {
-      recordAuditLog({
+      await recordAuditLog({
         actorId: user.id, actorName: `${user.firstName} ${user.lastName}`, actorEmail: user.email,
         actorRole: user.role, action: 'LOGIN', entity: 'User', entityId: user.id,
         details: `${user.role} logged in successfully.`,

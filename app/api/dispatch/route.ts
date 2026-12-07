@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     }
     const item = await prisma.dispatchItem.create({ data: createData, include: { technicians: true } });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email, actorRole: auth.user.role,
       action: 'CREATE', entity: 'Dispatch', entityId: item.id,

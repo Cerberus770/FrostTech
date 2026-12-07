@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`.trim(),
       actorEmail: auth.user.email,
@@ -101,7 +101,7 @@ export async function PATCH(request: NextRequest) {
       data: updateData,
     });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`.trim(),
       actorEmail: auth.user.email,

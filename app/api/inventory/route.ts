@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,
@@ -298,7 +298,13 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    recordAuditLog({
+    const auditDetails = removeDiscount
+      ? `Removed discount from ${item.brand} ${item.model} (SKU: ${item.sku}, Restored Price: ₱${item.price}).`
+      : discountPercent !== undefined
+        ? `Applied ${discountPercent}% discount to ${item.brand} ${item.model} (SKU: ${item.sku}, New Price: ₱${item.price}).`
+        : `Updated inventory item ${item.brand} ${item.model} (SKU: ${item.sku}).`;
+
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,
@@ -306,7 +312,7 @@ export async function PATCH(request: NextRequest) {
       action: 'UPDATE',
       entity: 'Product',
       entityId: item.id,
-      details: `Updated inventory item ${item.brand} ${item.model} (SKU: ${item.sku}).`,
+      details: auditDetails,
       ipAddress: getClientIp(request),
     });
 
@@ -341,7 +347,7 @@ export async function DELETE(request: NextRequest) {
       console.error('Error deleting matching storefront product:', syncErr);
     }
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,

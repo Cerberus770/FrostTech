@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,
@@ -169,7 +169,7 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,
@@ -199,7 +199,7 @@ export async function DELETE(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
 
     const deletedUser = await prisma.user.delete({ where: { id } });
-    recordAuditLog({
+    await recordAuditLog({
       actorId: auth.user.id,
       actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email,
