@@ -27,9 +27,10 @@ export interface SupabaseUploadResult {
 export async function uploadImageToSupabase(
   input: SupabaseUploadInput
 ): Promise<SupabaseUploadResult> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '');
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const bucket = process.env.SUPABASE_IMAGE_BUCKET || 'frostech-images';
+  const cleanEnv = (val?: string) => val?.trim().replace(/^["']|["']$/g, '').trim();
+  const supabaseUrl = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(/\/+$/, '');
+  const serviceKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const bucket = cleanEnv(process.env.SUPABASE_IMAGE_BUCKET) || 'frostech-images';
 
   if (!supabaseUrl || !serviceKey) {
     throw new Error('Supabase storage environment variables are not configured.');
@@ -44,17 +45,25 @@ export async function uploadImageToSupabase(
   const fileName = `${Date.now()}-${randomUUID().slice(0, 8)}-${safeBase}.${ext}`;
   const storagePath = `${folder}/${fileName}`;
 
-  const uploadRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${storagePath}`, {
-    method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': input.contentType,
-      'x-upsert': 'true',
-      'User-Agent': 'FrostTech-Server/1.0',
-    },
-    body: new Uint8Array(input.buffer),
-  });
+  let uploadRes: Response;
+  try {
+    uploadRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${storagePath}`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': input.contentType,
+        'x-upsert': 'true',
+        'User-Agent': 'FrostTech-Server/1.0',
+      },
+      body: new Uint8Array(input.buffer),
+    });
+  } catch (fetchErr: any) {
+    const causeMsg = fetchErr?.cause?.message || fetchErr?.cause?.code || '';
+    throw new Error(
+      `Cannot reach Supabase Storage (${supabaseUrl}): ${fetchErr?.message || 'fetch failed'}${causeMsg ? ` (${causeMsg})` : ''}`
+    );
+  }
 
   if (!uploadRes.ok) {
     const errText = await uploadRes.text();
