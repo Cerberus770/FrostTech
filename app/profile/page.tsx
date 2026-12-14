@@ -93,6 +93,7 @@ export default function ProfilePage() {
   // My AC selection & service
   const [selectedAcIds, setSelectedAcIds] = useState<string[]>([]);
   const [selectedService, setSelectedService] = useState('Regular Cleaning (₱900)');
+  const [servicePrices, setServicePrices] = useState<{ id: string; name: string; price: number; category: string }[]>([]);
   const [serviceNotes, setServiceNotes] = useState('');
 
   // Service Request Upfront Payment Modal State
@@ -309,6 +310,19 @@ export default function ProfilePage() {
     }
 
     let cancelled = false;
+    fetch('/api/service-prices')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          const customerList = list.filter((s: any) => s.category === 'CUSTOMER' || s.category === 'BOTH');
+          setServicePrices(customerList);
+          if (customerList.length > 0) {
+            setSelectedService(`${customerList[0].name} (₱${Number(customerList[0].price).toLocaleString()})`);
+          }
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
       .then((data) => {
@@ -2195,12 +2209,20 @@ export default function ProfilePage() {
                       outline: 'none',
                     }}
                   >
-                    <option>Regular Cleaning (₱900)</option>
-                    <option>Deep Chemical Cleaning (₱1,500)</option>
-                    <option>AC Diagnostic & Repair (₱1,200)</option>
-                    <option>AC Relocation & Re-installation (₱2,500)</option>
-                    <option>Routine Maintenance Inspection (₱800)</option>
-                    <option>Freon Recharge / Gas Top-up (₱1,800)</option>
+                    {servicePrices.length > 0 ? (
+                      servicePrices.map((sp) => (
+                        <option key={sp.id}>{`${sp.name} (₱${Number(sp.price).toLocaleString()})`}</option>
+                      ))
+                    ) : (
+                      <>
+                        <option>Regular Cleaning (₱900)</option>
+                        <option>Deep Chemical Cleaning (₱1,500)</option>
+                        <option>AC Diagnostic &amp; Repair (₱1,200)</option>
+                        <option>AC Relocation &amp; Re-installation (₱2,500)</option>
+                        <option>Routine Maintenance Inspection (₱800)</option>
+                        <option>Freon Recharge / Gas Top-up (₱1,800)</option>
+                      </>
+                    )}
                   </select>
 
                   <button

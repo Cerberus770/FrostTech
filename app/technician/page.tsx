@@ -244,18 +244,21 @@ export default function TechnicianDashboard() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
 
-  // Standard service catalogue pricing for auto-populating
-  const standardServices: Record<string, number> = {
-    'Regular Cleaning': 900,
-    'Deep Cleaning': 1500,
-    'Preventive Maintenance': 850,
-    'Repair & Troubleshooting': 1200,
-    'Chemical Coil Wash': 1800,
-    'Freon R32 Recharge': 1500,
-    'Parts Replacement': 2500,
-    'New Installation': 3500,
-    'Custom Service': 1000
-  };
+  // Dynamic service catalogue pricing for auto-populating
+  const [servicePrices, setServicePrices] = useState<{ id: string; name: string; price: number; category: string }[]>([]);
+  const standardServices: Record<string, number> = servicePrices.length > 0
+    ? servicePrices.reduce((acc, s) => ({ ...acc, [s.name]: Number(s.price) }), { 'Custom Service': 1000 } as Record<string, number>)
+    : {
+        'Regular Cleaning': 900,
+        'Deep Cleaning': 1500,
+        'Preventive Maintenance': 850,
+        'Repair & Troubleshooting': 1200,
+        'Chemical Coil Wash': 1800,
+        'Freon R32 Recharge': 1500,
+        'Parts Replacement': 2500,
+        'New Installation': 3500,
+        'Custom Service': 1000
+      };
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -269,6 +272,15 @@ export default function TechnicianDashboard() {
     if (!sessionName) return;
     setTechName(sessionName);
     setIsLoggedIn(true);
+
+    fetch('/api/service-prices')
+      .then(r => r.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setServicePrices(data.filter((s: any) => s.category === 'TECH' || s.category === 'BOTH'));
+        }
+      })
+      .catch(() => {});
 
     fetch('/api/dispatch')
       .then(r => r.json())
@@ -3063,15 +3075,30 @@ export default function TechnicianDashboard() {
                   onChange={(e) => handleServiceTypeChange(e.target.value)}
                   style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#ffffff', color: '#0f172a', fontWeight: 600 }}
                 >
-                  <option value="Regular Cleaning">Regular Cleaning — ₱900</option>
-                  <option value="Deep Cleaning">Deep Cleaning (Chemical Wash & Disassembly) — ₱1,500</option>
-                  <option value="Preventive Maintenance">Preventive Maintenance — ₱850</option>
-                  <option value="Repair & Troubleshooting">Repair & Electrical Troubleshooting — ₱1,200</option>
-                  <option value="Chemical Coil Wash">Chemical Coil Wash — ₱1,800</option>
-                  <option value="Freon R32 Recharge">Freon R32 Recharge — ₱1,500</option>
-                  <option value="Parts Replacement">Parts Replacement — ₱2,500</option>
-                  <option value="New Installation">New AC Installation — ₱3,500</option>
-                  <option value="Custom Service">Custom / Other Service</option>
+                  {servicePrices.length > 0 ? (
+                    <>
+                      {servicePrices.map((sp) => (
+                        <option key={sp.id} value={sp.name}>
+                          {sp.name} — ₱{Number(sp.price).toLocaleString()}
+                        </option>
+                      ))}
+                      <option value="Parts Replacement">Parts Replacement — ₱2,500</option>
+                      <option value="New Installation">New AC Installation — ₱3,500</option>
+                      <option value="Custom Service">Custom / Other Service</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Regular Cleaning">Regular Cleaning — ₱900</option>
+                      <option value="Deep Cleaning">Deep Cleaning (Chemical Wash & Disassembly) — ₱1,500</option>
+                      <option value="Preventive Maintenance">Preventive Maintenance — ₱850</option>
+                      <option value="Repair & Troubleshooting">Repair & Electrical Troubleshooting — ₱1,200</option>
+                      <option value="Chemical Coil Wash">Chemical Coil Wash — ₱1,800</option>
+                      <option value="Freon R32 Recharge">Freon R32 Recharge — ₱1,500</option>
+                      <option value="Parts Replacement">Parts Replacement — ₱2,500</option>
+                      <option value="New Installation">New AC Installation — ₱3,500</option>
+                      <option value="Custom Service">Custom / Other Service</option>
+                    </>
+                  )}
                 </select>
                 <small style={{ color: '#64748b', fontSize: '0.75rem', display: 'block', marginTop: '4px' }}>
                   * Example: If customer requested regular cleaning but unit required deep chemical cleaning, select Deep Cleaning.

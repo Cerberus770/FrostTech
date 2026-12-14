@@ -236,6 +236,15 @@ export default function AdminDashboard() {
   const [isUploadingBrandLogo, setIsUploadingBrandLogo] = useState(false);
   const [isSavingBrand, setIsSavingBrand] = useState(false);
 
+  // Dynamic Service Prices State
+  const [servicePrices, setServicePrices] = useState<{ id: string; name: string; price: number; category: string }[]>([]);
+  const [isServicePricesModalOpen, setIsServicePricesModalOpen] = useState(false);
+  const [servicePriceDrafts, setServicePriceDrafts] = useState<Record<string, string>>({});
+  const [newServiceName, setNewServiceName] = useState('');
+  const [newServicePrice, setNewServicePrice] = useState('');
+  const [newServiceCategory, setNewServiceCategory] = useState<'BOTH' | 'CUSTOMER' | 'TECH'>('BOTH');
+  const [isSavingServicePrice, setIsSavingServicePrice] = useState(false);
+
   // View Item Description Modal & Discount
   const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const [viewingImageIndex, setViewingImageIndex] = useState(0);
@@ -559,6 +568,17 @@ export default function AdminDashboard() {
         // Fetch initial datasets
         fetch('/api/inventory').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInventory(data); }).catch(console.error);
         fetch('/api/brands').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setBrands(data); }).catch(console.error);
+        fetch('/api/service-prices')
+          .then((r) => r.json())
+          .then((data) => {
+            if (Array.isArray(data)) {
+              setServicePrices(data);
+              const drafts: Record<string, string> = {};
+              data.forEach((s: any) => { drafts[s.id] = String(s.price); });
+              setServicePriceDrafts(drafts);
+            }
+          })
+          .catch(console.error);
         fetch('/api/orders').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setOrders(data); }).catch(console.error);
         fetch('/api/installments').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallments(data); }).catch(console.error);
         fetch('/api/installment-proofs').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallmentProofs(data); }).catch(console.error);
@@ -6919,6 +6939,25 @@ export default function AdminDashboard() {
                     {dispatchCategoryFilter === 'REPAIR' && 'Central table of all technical diagnostic and repair dispatches.'}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsServicePricesModalOpen(true)}
+                  style={{
+                    padding: '0.6rem 1.05rem',
+                    borderRadius: '10px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#052e80',
+                    fontWeight: 700,
+                    fontSize: '0.86rem',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <i className="fa-solid fa-peso-sign" style={{ color: '#0284c7' }}></i> Manage Service Prices
+                </button>
               </div>
 
               {/* Installation Sub-Filter Bar (New Installation vs Re-installation) */}
@@ -9529,56 +9568,6 @@ export default function AdminDashboard() {
                             Save Reply
                           </button>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </main>
-      </div>
-
-      {/* OFFICIAL RECEIPT MODAL */}
-      <ReceiptModal
-        isOpen={isAdminReceiptOpen}
-        onClose={() => setIsAdminReceiptOpen(false)}
-        receipt={adminReceiptData}
-      />
-
-      {/* MODAL: ADD PRODUCT (WITH 3-4 IMAGES, HP, SEPARATED MODEL & DESCRIPTION, AUTO BRAND NEW) */}
-      {isAddProductModalOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(6px)',
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
-          onClick={() => setIsAddProductModalOpen(false)}
-        >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '20px',
-              width: '100%',
-              maxWidth: '620px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '2rem',
-              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.8rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a', fontWeight: 800 }}>
-                <i className="fa-solid fa-plus-circle" style={{ color: '#0284c7', marginRight: '8px' }}></i> Add New Inventory Item
-              </h3>
               <button onClick={() => setIsAddProductModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#94a3b8' }}>&times;</button>
             </div>
 
@@ -10422,6 +10411,181 @@ export default function AdminDashboard() {
                     style={{ fontSize: '0.72rem', color: '#ef4444', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 600 }}
                   >
                     Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: MANAGE SERVICE PRICES */}
+      {isServicePricesModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setIsServicePricesModalOpen(false); }}
+        >
+          <div style={{ background: '#ffffff', borderRadius: '18px', maxWidth: '640px', width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: '1.75rem', boxShadow: '0 25px 60px rgba(0,0,0,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>Manage Service Prices</h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  Changes sync live to Customer Service Booking and Technician Invoicing.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsServicePricesModalOpen(false)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', width: '32px', height: '32px', cursor: 'pointer', color: '#475569' }}
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            {/* Add New Service Form */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const parsedPrice = Number(newServicePrice);
+                if (!newServiceName.trim() || isNaN(parsedPrice) || parsedPrice < 0) return;
+                setIsSavingServicePrice(true);
+                try {
+                  const res = await fetch('/api/service-prices', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      name: newServiceName.trim(),
+                      price: parsedPrice,
+                      category: newServiceCategory,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || 'Failed to add service');
+                  setServicePrices((prev) => [...prev, data]);
+                  setServicePriceDrafts((prev) => ({ ...prev, [data.id]: String(data.price) }));
+                  setNewServiceName('');
+                  setNewServicePrice('');
+                  showAlert({ title: 'Service Added', message: `"${data.name}" (₱${Number(data.price).toLocaleString()}) added!`, type: 'success' });
+                } catch (err: any) {
+                  showAlert({ title: 'Error', message: err.message || 'Failed to add service.', type: 'error' });
+                } finally {
+                  setIsSavingServicePrice(false);
+                }
+              }}
+              style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem', display: 'grid', gridTemplateColumns: '1fr 120px 120px auto', gap: '0.6rem', alignItems: 'end' }}
+            >
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>New Service Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newServiceName}
+                  onChange={(e) => setNewServiceName(e.target.value)}
+                  placeholder="e.g. Split AC Installation"
+                  style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600 }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Price (₱) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  required
+                  value={newServicePrice}
+                  onChange={(e) => setNewServicePrice(e.target.value)}
+                  placeholder="1500"
+                  style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600 }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Visible To</label>
+                <select
+                  value={newServiceCategory}
+                  onChange={(e) => setNewServiceCategory(e.target.value as any)}
+                  style={{ width: '100%', padding: '0.55rem 0.6rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 600 }}
+                >
+                  <option value="BOTH">Customer &amp; Tech</option>
+                  <option value="CUSTOMER">Customer Only</option>
+                  <option value="TECH">Technician Only</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={isSavingServicePrice}
+                style={{ padding: '0.58rem 1rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+              >
+                Add
+              </button>
+            </form>
+
+            {/* Editable Service Prices List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {servicePrices.map((sp) => (
+                <div key={sp.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.65rem 0.9rem', border: '1px solid #e2e8f0', borderRadius: '10px', background: '#ffffff', flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: '180px' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>{sp.name}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                      {sp.category === 'BOTH' ? 'Customer & Technician' : sp.category === 'CUSTOMER' ? 'Customer Portal' : 'Technician Portal'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontWeight: 700, color: '#475569' }}>₱</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={servicePriceDrafts[sp.id] ?? String(sp.price)}
+                      onChange={(e) => setServicePriceDrafts((prev) => ({ ...prev, [sp.id]: e.target.value }))}
+                      style={{ width: '105px', padding: '0.45rem 0.6rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontWeight: 700, fontSize: '0.86rem', color: '#0f172a' }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextVal = Number(servicePriceDrafts[sp.id] ?? sp.price);
+                      if (isNaN(nextVal) || nextVal < 0) return;
+                      try {
+                        const res = await fetch('/api/service-prices', {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ id: sp.id, price: nextVal }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to update price');
+                        setServicePrices((prev) => prev.map((item) => (item.id === sp.id ? { ...item, price: nextVal } : item)));
+                        showAlert({ title: 'Price Updated', message: `"${sp.name}" is now ₱${nextVal.toLocaleString()}.`, type: 'success' });
+                      } catch (err: any) {
+                        showAlert({ title: 'Error', message: err.message || 'Could not update price.', type: 'error' });
+                      }
+                    }}
+                    style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await confirm({ title: 'Remove Service', message: `Delete "${sp.name}" from service prices?`, type: 'warning', confirmText: 'Delete' });
+                      if (!ok) return;
+                      const res = await fetch(`/api/service-prices?id=${encodeURIComponent(sp.id)}`, { method: 'DELETE' });
+                      if (res.ok) {
+                        setServicePrices((prev) => prev.filter((item) => item.id !== sp.id));
+                      }
+                    }}
+                    style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                  >
+                    <i className="fa-solid fa-trash"></i>
                   </button>
                 </div>
               ))}

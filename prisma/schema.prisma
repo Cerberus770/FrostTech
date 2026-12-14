@@ -400,3 +400,15 @@ model Brand {
 
   @@map("brands")
 }
+
+// ===== Dynamic Service Prices =====
+model ServicePrice {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  price     Float
+  category  String   @default("BOTH")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("service_prices")
+}
