@@ -208,6 +208,8 @@ export default function AdminDashboard() {
   const [auditActionFilter, setAuditActionFilter] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
   const [reportsSubTab, setReportsSubTab] = useState<'reports' | 'invoices'>('reports');
+  const [customerReportName, setCustomerReportName] = useState<string>('');
+  const [customerReportMonth, setCustomerReportMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
   const [adminComplaints, setAdminComplaints] = useState<any[]>([]);
   const [adminComplaintsLoading, setAdminComplaintsLoading] = useState(false);
   const [complaintReplyDrafts, setComplaintReplyDrafts] = useState<Record<string, string>>({});
@@ -8196,6 +8198,250 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </div>
+
+              {/* CUSTOMER MONTHLY TRANSACTION & SERVICE STATEMENT */}
+              {(() => {
+                const customerNames = Array.from(
+                  new Set([
+                    ...allUsers
+                      .filter((u) => u.role === 'CUSTOMER')
+                      .map((u) => `${u.firstName} ${u.lastName}`.trim()),
+                    ...orders.map((o) => (o.name || '').trim()),
+                    ...invoices.map((inv: any) => (inv.customerName || '').trim()),
+                    ...dispatch.map((d) => (d.name || '').trim()),
+                  ])
+                )
+                  .filter(Boolean)
+                  .sort((a, b) => a.localeCompare(b));
+
+                const matchesMonth = (rawDate: any, monthStr: string) => {
+                  if (!monthStr) return true;
+                  if (!rawDate) return false;
+                  const str = String(rawDate).trim();
+                  if (str.startsWith(monthStr)) return true;
+                  const parsed = new Date(str);
+                  if (isNaN(parsed.getTime())) return false;
+                  const ym = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+                  return ym === monthStr;
+                };
+
+                const targetNorm = customerReportName.trim().toLowerCase();
+                const customerRecords: {
+                  id: string;
+                  date: string;
+                  refNo: string;
+                  category: string;
+                  description: string;
+                  status: string;
+                  amount: number;
+                }[] = [];
+
+                if (targetNorm) {
+                  orders.forEach((o: any) => {
+                    if ((o.name || '').trim().toLowerCase() === targetNorm && matchesMonth(o.createdAt || o.date, customerReportMonth)) {
+                      customerRecords.push({
+                        id: `ord-${o.id}`,
+                        date: o.date || (o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'),
+                        refNo: o.orderNo || o.id.slice(-6),
+                        category: 'Order / Sale',
+                        description: `${o.item}${o.hp ? ` (${o.hp})` : ''} — ${o.payment}`,
+                        status: o.status || 'Processing',
+                        amount: Number(o.price) || 0,
+                      });
+                    }
+                  });
+
+                  invoices.forEach((inv: any) => {
+                    if ((inv.customerName || '').trim().toLowerCase() === targetNorm && matchesMonth(inv.createdAt, customerReportMonth)) {
+                      customerRecords.push({
+                        id: `inv-${inv.id}`,
+                        date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : '—',
+                        refNo: inv.invoiceNo || inv.id.slice(-6),
+                        category: 'Service Invoice',
+                        description: `${inv.serviceType || 'Service'} — ${inv.acUnit || ''}`,
+                        status: inv.status || 'Sent',
+                        amount: Number(inv.amount) || 0,
+                      });
+                    }
+                  });
+
+                  dispatch.forEach((d: any) => {
+                    if ((d.name || '').trim().toLowerCase() === targetNorm && matchesMonth(d.scheduledDate || d.createdAt, customerReportMonth)) {
+                      const alreadyInvoiced = invoices.some((inv: any) => inv.dispatchId === d.id || (d.dispatchNo && inv.dispatchNo === d.dispatchNo));
+                      if (!alreadyInvoiced) {
+                        customerRecords.push({
+                          id: `dis-${d.id}`,
+                          date: d.scheduledDate || (d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '—'),
+                          refNo: d.dispatchNo || d.id.slice(-6),
+                          category: 'Service / Dispatch',
+                          description: `${d.type} — ${d.item}`,
+                          status: d.status || 'Queued',
+                          amount: 0,
+                        });
+                      }
+                    }
+                  });
+                }
+
+                const totalCustomerAmount = customerRecords.reduce((sum, r) => sum + (r.amount || 0), 0);
+
+                const handleDownloadCustomerStatementPdf = () => {
+                  if (!customerReportName) return;
+                  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+                  const pageWidth = doc.internal.pageSize.getWidth();
+                  doc.setFillColor(5, 46, 128);
+                  doc.rect(0, 0, pageWidth, 64, 'F');
+                  doc.setTextColor(255, 255, 255);
+                  doc.setFontSize(16);
+                  doc.setFont('helvetica', 'bold');
+                  doc.text('FROSTTECH COOLING SOLUTIONS CO.', 36, 28);
+                  doc.setFontSize(9);
+                  doc.setFont('helvetica', 'normal');
+                  doc.text('CUSTOMER MONTHLY TRANSACTION & SERVICE STATEMENT', 36, 46);
+
+                  doc.setTextColor(30, 41, 59);
+                  doc.setFontSize(10);
+                  doc.setFont('helvetica', 'bold');
+                  doc.text(`Customer: ${customerReportName}`, 36, 88);
+                  doc.setFont('helvetica', 'normal');
+                  doc.text(`Period: ${customerReportMonth || 'All Months'}`, 36, 104);
+                  doc.text(`Total Records: ${customerRecords.length}   |   Total Amount: PHP ${totalCustomerAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 36, 120);
+
+                  autoTable(doc, {
+                    startY: 138,
+                    head: [['Date', 'Ref #', 'Type', 'Item / Service', 'Status', 'Amount']],
+                    body: customerRecords.map((r) => [
+                      r.date,
+                      r.refNo,
+                      r.category,
+                      r.description,
+                      r.status,
+                      r.amount > 0 ? `PHP ${r.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—',
+                    ]),
+                    theme: 'striped',
+                    headStyles: { fillColor: [5, 46, 128], textColor: [255, 255, 255], fontSize: 8.5 },
+                    styles: { fontSize: 8, cellPadding: 5 },
+                    margin: { left: 36, right: 36 },
+                  });
+
+                  doc.save(`FrostTech_Statement_${customerReportName.replace(/\s+/g, '_')}_${customerReportMonth || 'All'}.pdf`);
+                };
+
+                return (
+                  <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '16px', padding: '1.25rem 1.4rem', marginBottom: '1.5rem', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: customerReportName ? '1rem' : 0 }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <i className="fa-solid fa-user-check" style={{ color: '#0284c7' }}></i>
+                          Customer Monthly Transactions &amp; Services
+                        </h3>
+                        <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                          Select a customer and month to view or print all their purchases, invoices, and services.
+                        </p>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <select
+                          value={customerReportName}
+                          onChange={(e) => setCustomerReportName(e.target.value)}
+                          style={{ padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', minWidth: '200px' }}
+                        >
+                          <option value="">-- Select Customer --</option>
+                          {customerNames.map((name) => (
+                            <option key={name} value={name}>{name}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="month"
+                          value={customerReportMonth}
+                          onChange={(e) => setCustomerReportMonth(e.target.value)}
+                          style={{ padding: '0.46rem 0.75rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}
+                        />
+                        {customerReportMonth && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomerReportMonth('')}
+                            style={{ padding: '0.48rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#475569', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                          >
+                            All Months
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!customerReportName || customerRecords.length === 0}
+                          onClick={handleDownloadCustomerStatementPdf}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 0.95rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#052e80',
+                            color: '#ffffff',
+                            fontSize: '0.83rem',
+                            fontWeight: 700,
+                            cursor: !customerReportName || customerRecords.length === 0 ? 'not-allowed' : 'pointer',
+                            opacity: !customerReportName || customerRecords.length === 0 ? 0.5 : 1,
+                          }}
+                        >
+                          <i className="fa-solid fa-print"></i> Print / PDF Statement
+                        </button>
+                      </div>
+                    </div>
+
+                    {customerReportName && (
+                      <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.9rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem', fontSize: '0.84rem' }}>
+                          <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                            Showing {customerRecords.length} record{customerRecords.length === 1 ? '' : 's'} for <span style={{ color: '#0284c7' }}>{customerReportName}</span> ({customerReportMonth || 'All Months'})
+                          </span>
+                          <span style={{ fontWeight: 800, color: '#15803d', background: '#dcfce7', padding: '3px 10px', borderRadius: '999px' }}>
+                            Total: ₱{totalCustomerAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        {customerRecords.length === 0 ? (
+                          <div style={{ padding: '1.25rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: '10px', fontSize: '0.85rem' }}>
+                            No transactions or services found for {customerReportName} in {customerReportMonth || 'this period'}.
+                          </div>
+                        ) : (
+                          <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
+                              <thead>
+                                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+                                  <th style={{ padding: '0.6rem 0.75rem' }}>Date</th>
+                                  <th style={{ padding: '0.6rem 0.75rem' }}>Ref #</th>
+                                  <th style={{ padding: '0.6rem 0.75rem' }}>Type</th>
+                                  <th style={{ padding: '0.6rem 0.75rem' }}>Item / Service</th>
+                                  <th style={{ padding: '0.6rem 0.75rem' }}>Status</th>
+                                  <th style={{ padding: '0.6rem 0.75rem', textAlign: 'right' }}>Amount</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {customerRecords.map((rec) => (
+                                  <tr key={rec.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                    <td style={{ padding: '0.6rem 0.75rem', whiteSpace: 'nowrap', color: '#475569' }}>{rec.date}</td>
+                                    <td style={{ padding: '0.6rem 0.75rem', fontWeight: 700, color: '#0f172a' }}>{rec.refNo}</td>
+                                    <td style={{ padding: '0.6rem 0.75rem' }}>
+                                      <span style={{ padding: '2px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700, background: rec.category === 'Order / Sale' ? '#e0f2fe' : '#f3e8ff', color: rec.category === 'Order / Sale' ? '#0369a1' : '#7e22ce' }}>
+                                        {rec.category}
+                                      </span>
+                                    </td>
+                                    <td style={{ padding: '0.6rem 0.75rem', color: '#1e293b' }}>{rec.description}</td>
+                                    <td style={{ padding: '0.6rem 0.75rem', fontWeight: 600, color: '#475569' }}>{rec.status}</td>
+                                    <td style={{ padding: '0.6rem 0.75rem', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>
+                                      {rec.amount > 0 ? `₱${rec.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* 5 CORE HIGHLIGHT KPI CARDS (Units Sold, Units Cleaned, Units Repaired, Spare Parts, Total Revenue) */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1.15rem', marginBottom: '1.75rem' }}>
