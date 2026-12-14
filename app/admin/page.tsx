@@ -349,6 +349,11 @@ export default function AdminDashboard() {
   const [reportsPeriod, setReportsPeriod] = useState<'all' | 'month' | 'week' | 'today'>('all');
   const [reportsStartDate, setReportsStartDate] = useState<string>('');
   const [reportsEndDate, setReportsEndDate] = useState<string>('');
+  const [isReportCalOpen, setIsReportCalOpen] = useState<boolean>(false);
+  const [reportCalMonth, setReportCalMonth] = useState<Date>(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportBreakdownTab, setReportBreakdownTab] = useState<'all' | 'unitsSold' | 'unitsCleaned' | 'unitsRepaired' | 'spareParts' | 'transactions'>('all');
   const [reportSearchQuery, setReportSearchQuery] = useState('');
@@ -8130,76 +8135,177 @@ export default function AdminDashboard() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  {/* Calendar Date Range Picker (From -> To) */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', background: '#f1f5f9', padding: '5px 8px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-                    <i className="fa-regular fa-calendar" style={{ color: '#052e80', fontSize: '0.85rem', marginLeft: '4px' }}></i>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>From</span>
-                    <input
-                      type="date"
-                      aria-label="From Date"
-                      max={reportsEndDate || undefined}
-                      value={reportsStartDate}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const nextEnd = reportsEndDate && val && val > reportsEndDate ? val : reportsEndDate;
-                        setReportsStartDate(val);
-                        if (nextEnd !== reportsEndDate) setReportsEndDate(nextEnd);
-                        fetchReports('all', val, nextEnd);
-                      }}
-                      style={{
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.32rem 0.5rem',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        color: '#0f172a',
-                        background: '#ffffff',
-                      }}
-                    />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>To</span>
-                    <input
-                      type="date"
-                      aria-label="To Date"
-                      min={reportsStartDate || undefined}
-                      value={reportsEndDate}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const nextStart = reportsStartDate && val && val < reportsStartDate ? val : reportsStartDate;
-                        setReportsEndDate(val);
-                        if (nextStart !== reportsStartDate) setReportsStartDate(nextStart);
-                        fetchReports('all', nextStart, val);
-                      }}
-                      style={{
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.32rem 0.5rem',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        color: '#0f172a',
-                        background: '#ffffff',
-                      }}
-                    />
+                  {/* Single Calendar Date / Range Picker */}
+                  <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <button
                       type="button"
-                      onClick={() => {
-                        setReportsStartDate('');
-                        setReportsEndDate('');
-                        setReportsPeriod('all');
-                        fetchReports('all', '', '');
-                      }}
+                      onClick={() => setIsReportCalOpen((o) => !o)}
                       style={{
-                        background: !reportsStartDate && !reportsEndDate ? '#052e80' : '#ffffff',
-                        color: !reportsStartDate && !reportsEndDate ? '#ffffff' : '#475569',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.35rem 0.7rem',
-                        fontSize: '0.78rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        background: reportsStartDate ? '#e0f2fe' : '#f1f5f9',
+                        color: reportsStartDate ? '#0369a1' : '#0f172a',
+                        border: reportsStartDate ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                        borderRadius: '10px',
+                        padding: '0.5rem 0.9rem',
+                        fontSize: '0.82rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
                     >
-                      All Time
+                      <i className="fa-regular fa-calendar" style={{ color: '#052e80' }}></i>
+                      <span>
+                        {reportsStartDate && reportsEndDate
+                          ? reportsStartDate === reportsEndDate
+                            ? new Date(`${reportsStartDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                            : `${new Date(`${reportsStartDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${new Date(`${reportsEndDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                          : reportsStartDate
+                            ? `${new Date(`${reportsStartDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – Select end`
+                            : 'Select Date / Range'}
+                      </span>
+                      <i className={`fa-solid fa-chevron-${isReportCalOpen ? 'up' : 'down'}`} style={{ fontSize: '0.7rem', opacity: 0.7 }}></i>
                     </button>
+
+                    {(reportsStartDate || reportsEndDate) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReportsStartDate('');
+                          setReportsEndDate('');
+                          setReportsPeriod('all');
+                          setIsReportCalOpen(false);
+                          fetchReports('all', '', '');
+                        }}
+                        style={{
+                          background: '#ffffff',
+                          color: '#475569',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          padding: '0.48rem 0.75rem',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        All Time
+                      </button>
+                    )}
+
+                    {isReportCalOpen && (() => {
+                      const year = reportCalMonth.getFullYear();
+                      const month = reportCalMonth.getMonth();
+                      const firstDayOfWeek = new Date(year, month, 1).getDay();
+                      const daysInMonth = new Date(year, month + 1, 0).getDate();
+                      const cells: (number | null)[] = [
+                        ...Array(firstDayOfWeek).fill(null),
+                        ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                      ];
+                      const fmt = (d: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+                      const handleDayClick = (dayNum: number) => {
+                        const clicked = fmt(dayNum);
+                        if (!reportsStartDate || (reportsStartDate && reportsEndDate)) {
+                          setReportsStartDate(clicked);
+                          setReportsEndDate('');
+                          fetchReports('all', clicked, clicked);
+                        } else {
+                          const s = clicked < reportsStartDate ? clicked : reportsStartDate;
+                          const e = clicked < reportsStartDate ? reportsStartDate : clicked;
+                          setReportsStartDate(s);
+                          setReportsEndDate(e);
+                          fetchReports('all', s, e);
+                          setIsReportCalOpen(false);
+                        }
+                      };
+
+                      return (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 8px)',
+                            right: 0,
+                            zIndex: 500,
+                            background: '#ffffff',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '14px',
+                            boxShadow: '0 18px 40px rgba(15, 23, 42, 0.16)',
+                            padding: '0.9rem',
+                            width: '286px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => setReportCalMonth(new Date(year, month - 1, 1))}
+                              style={{ border: '1px solid #e2e8f0', background: '#f8fafc', borderRadius: '6px', width: '28px', height: '28px', cursor: 'pointer', color: '#0f172a' }}
+                            >
+                              <i className="fa-solid fa-chevron-left" style={{ fontSize: '0.72rem' }}></i>
+                            </button>
+                            <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>
+                              {reportCalMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setReportCalMonth(new Date(year, month + 1, 1))}
+                              style={{ border: '1px solid #e2e8f0', background: '#f8fafc', borderRadius: '6px', width: '28px', height: '28px', cursor: 'pointer', color: '#0f172a' }}
+                            >
+                              <i className="fa-solid fa-chevron-right" style={{ fontSize: '0.72rem' }}></i>
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
+                            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((w) => (
+                              <span key={w} style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', padding: '2px 0' }}>{w}</span>
+                            ))}
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center' }}>
+                            {cells.map((dayNum, idx) => {
+                              if (!dayNum) return <div key={`empty-${idx}`} />;
+                              const iso = fmt(dayNum);
+                              const isStart = reportsStartDate === iso;
+                              const isEnd = reportsEndDate === iso;
+                              const inRange = Boolean(reportsStartDate && reportsEndDate && iso > reportsStartDate && iso < reportsEndDate);
+                              const selected = isStart || isEnd;
+
+                              return (
+                                <button
+                                  key={iso}
+                                  type="button"
+                                  onClick={() => handleDayClick(dayNum)}
+                                  style={{
+                                    border: 'none',
+                                    borderRadius: selected ? '8px' : inRange ? '4px' : '8px',
+                                    padding: '0.38rem 0',
+                                    fontSize: '0.78rem',
+                                    fontWeight: selected ? 800 : 600,
+                                    cursor: 'pointer',
+                                    background: selected ? '#052e80' : inRange ? '#bae6fd' : 'transparent',
+                                    color: selected ? '#ffffff' : inRange ? '#0369a1' : '#0f172a',
+                                  }}
+                                >
+                                  {dayNum}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div style={{ marginTop: '0.65rem', paddingTop: '0.55rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                              {!reportsStartDate || reportsEndDate ? 'Click From date, then To date' : 'Now click To date (or same day)'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setIsReportCalOpen(false)}
+                              style={{ border: 'none', background: 'none', color: '#0284c7', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer' }}
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <button
