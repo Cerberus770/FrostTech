@@ -566,7 +566,12 @@ export default function ProfilePage() {
       descString.includes(q);
 
     const matchesBrand = selectedBrands.length === 0 || selectedBrands.some(b => b.toLowerCase() === (item.brand || '').toLowerCase());
-    const isSpareCategory = item.category === 'Parts' || item.category === 'Spare Parts' || item.category === 'Parts & Accessories';
+    const hpLower = ((item as any).horsepower || '').toLowerCase();
+    const spareCategoryKeywords = ['part', 'accessor', 'compressor', 'fan motor', 'blade', 'capacitor', 'copper', 'refrigerant', 'freon', 'pcb', 'thermostat', 'bracket', 'insulation', 'valve', 'pump', 'remote', 'sensor', 'relay', 'contactor'];
+    const isSpareCategory =
+      hpLower.includes('spare part') ||
+      specsString.includes('spare part') ||
+      spareCategoryKeywords.some((kw) => catLower.includes(kw));
 
     const matchesCategory =
       selectedCategory === 'All'
