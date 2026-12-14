@@ -8426,6 +8426,39 @@ export default function AdminDashboard() {
                   amount: number;
                 }[] = [];
 
+                const resolveOrderAmount = (o: any): number => {
+                  const direct = Number(o.price);
+                  if (!isNaN(direct) && direct > 0) return direct;
+                  const rawItem = String(o.item || '');
+                  const qtyMatch = rawItem.match(/(?:^|\b)(\d+)\s*x\b|\(x(\d+)\)/i);
+                  const qty = qtyMatch ? Number(qtyMatch[1] || qtyMatch[2] || 1) : 1;
+                  const cleaned = rawItem
+                    .replace(/\b\d+\s*x\b/gi, '')
+                    .replace(/\(x\d+\)/gi, '')
+                    .trim()
+                    .toLowerCase();
+                  const matched = inventory.find((inv) => {
+                    const bm = `${inv.brand} ${inv.model}`.trim().toLowerCase();
+                    const m = (inv.model || '').trim().toLowerCase();
+                    return (
+                      (bm && cleaned.includes(bm)) ||
+                      (m && cleaned.includes(m)) ||
+                      (bm && bm.includes(cleaned) && cleaned.length > 3)
+                    );
+                  });
+                  return matched ? (Number(matched.price) || 0) * qty : 0;
+                };
+
+                const resolveServiceAmount = (serviceLabel: string, directAmount: any): number => {
+                  const direct = Number(directAmount);
+                  if (!isNaN(direct) && direct > 0) return direct;
+                  const lower = (serviceLabel || '').toLowerCase();
+                  const matchedSvc = servicePrices.find((sp) =>
+                    lower.includes(sp.name.toLowerCase()) || sp.name.toLowerCase().includes(lower)
+                  );
+                  return matchedSvc ? Number(matchedSvc.price) || 0 : 0;
+                };
+
                 if (targetNorm) {
                   orders.forEach((o: any) => {
                     if ((o.name || '').trim().toLowerCase().includes(targetNorm) && matchesMonth(o.createdAt || o.date, customerReportMonth)) {
@@ -8436,7 +8469,7 @@ export default function AdminDashboard() {
                         category: 'Order / Sale',
                         description: `${o.item}${o.hp ? ` (${o.hp})` : ''} — ${o.payment}`,
                         status: o.status || 'Processing',
-                        amount: Number(o.price) || 0,
+                        amount: resolveOrderAmount(o),
                       });
                     }
                   });
@@ -8450,7 +8483,7 @@ export default function AdminDashboard() {
                         category: 'Service Invoice',
                         description: `${inv.serviceType || 'Service'} — ${inv.acUnit || ''}`,
                         status: inv.status || 'Sent',
-                        amount: Number(inv.amount) || 0,
+                        amount: resolveServiceAmount(inv.serviceType || '', inv.amount),
                       });
                     }
                   });
@@ -8466,7 +8499,7 @@ export default function AdminDashboard() {
                           category: 'Service / Dispatch',
                           description: `${d.type} — ${d.item}`,
                           status: d.status || 'Queued',
-                          amount: 0,
+                          amount: resolveServiceAmount(d.type || '', 0),
                         });
                       }
                     }
