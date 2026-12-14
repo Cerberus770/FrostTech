@@ -697,6 +697,7 @@ export default function AdminDashboard() {
       });
       if (res.ok) {
         setInventory(inventory.map((i) => (i.id === item.id ? { ...i, stock: i.stock + qty } : i)));
+        setViewingItem((prev) => (prev && prev.id === item.id ? { ...prev, stock: prev.stock + qty } : prev));
         showAlert({ title: 'Restocked', message: `Added ${qty} units to ${item.brand} ${item.model}.` });
       }
     } catch (err) {
@@ -4398,19 +4399,23 @@ export default function AdminDashboard() {
                       <th style={{ padding: '0.9rem 1rem' }}>Price</th>
                       <th style={{ padding: '0.9rem 1rem' }}>Stock & Status</th>
                       <th style={{ padding: '0.9rem 1rem' }}>Date Added</th>
-                      <th style={{ padding: '0.9rem 1rem', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredInventory.length === 0 ? (
                       <tr>
-                        <td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                        <td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
                           No inventory items found matching your filters.
                         </td>
                       </tr>
                     ) : (
                       filteredInventory.map((item) => (
-                        <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
+                        <tr
+                          key={item.id}
+                          onClick={() => { setViewingItem(item); setViewingImageIndex(0); }}
+                          title="Click to view item details, discount & actions"
+                          style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s', cursor: 'pointer' }}
+                        >
                           <td
                             onClick={() => { setViewingItem(item); setViewingImageIndex(0); }}
                             title="View Item Details & Discount"
@@ -4460,69 +4465,6 @@ export default function AdminDashboard() {
                           </td>
                           <td style={{ padding: '0.8rem 1rem', color: '#64748b', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                             {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
-                          </td>
-                          <td style={{ padding: '0.8rem 1rem', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: '6px' }}>
-                              {/* Eye icon to view description */}
-                              <button
-                                title="View Description & Details"
-                                onClick={() => {
-                                  setViewingItem(item);
-                                  setViewingImageIndex(0);
-                                }}
-                                style={{
-                                  background: '#e0f2fe',
-                                  color: '#0284c7',
-                                  border: 'none',
-                                  borderRadius: '6px',
-                                  width: '32px',
-                                  height: '32px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <i className="fa-solid fa-eye"></i>
-                              </button>
-
-                              {/* Restock button */}
-                              <button
-                                title="Add Stock"
-                                onClick={() => handleRestock(item)}
-                                style={{
-                                  background: '#f1f5f9',
-                                  color: '#334155',
-                                  border: '1px solid #cbd5e1',
-                                  borderRadius: '6px',
-                                  width: '32px',
-                                  height: '32px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <i className="fa-solid fa-plus"></i>
-                              </button>
-
-                              {/* Delete button */}
-                              <button
-                                title="Delete Item"
-                                onClick={async () => {
-                                  const proceed = await confirm({ title: 'Delete Item', message: `Delete ${item.brand} ${item.model}?` });
-                                  if (proceed) {
-                                    await fetch(`/api/inventory?id=${item.id}`, { method: 'DELETE' });
-                                    setInventory(inventory.filter((i) => i.id !== item.id));
-                                  }
-                                }}
-                                style={{
-                                  background: '#fee2e2',
-                                  color: '#dc2626',
-                                  border: 'none',
-                                  borderRadius: '6px',
-                                  width: '32px',
-                                  height: '32px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <i className="fa-solid fa-trash"></i>
-                              </button>
-                            </div>
                           </td>
                         </tr>
                       ))
@@ -9829,6 +9771,62 @@ export default function AdminDashboard() {
                   Preview discounted price: ₱{(Math.round(viewingItem.price * (1 - Number(discountPercentInput) / 100) * 100) / 100).toLocaleString()}
                 </div>
               )}
+            </div>
+
+            {/* Item Actions: Restock & Delete */}
+            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <button
+                type="button"
+                onClick={() => handleRestock(viewingItem)}
+                style={{
+                  flex: 1,
+                  padding: '0.65rem 1rem',
+                  borderRadius: '10px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#0f172a',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                <i className="fa-solid fa-plus" style={{ color: '#0284c7' }}></i> Restock ({viewingItem.stock} in stock)
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = viewingItem;
+                  const proceed = await confirm({ title: 'Delete Item', message: `Delete ${target.brand} ${target.model}?`, type: 'warning', confirmText: 'Delete' });
+                  if (proceed) {
+                    const res = await fetch(`/api/inventory?id=${target.id}`, { method: 'DELETE' });
+                    if (res.ok) {
+                      setInventory((prev) => prev.filter((i) => i.id !== target.id));
+                      setViewingItem(null);
+                      showAlert({ title: 'Deleted', message: `${target.brand} ${target.model} has been removed from inventory.`, type: 'success' });
+                    }
+                  }
+                }}
+                style={{
+                  padding: '0.65rem 1rem',
+                  borderRadius: '10px',
+                  border: '1px solid #fecaca',
+                  background: '#fee2e2',
+                  color: '#dc2626',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                <i className="fa-solid fa-trash"></i> Delete
+              </button>
             </div>
 
             <button onClick={() => setViewingItem(null)} className="btn btn-secondary" style={{ width: '100%' }}>
