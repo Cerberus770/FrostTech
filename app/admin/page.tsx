@@ -4411,16 +4411,31 @@ export default function AdminDashboard() {
                     ) : (
                       filteredInventory.map((item) => (
                         <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
-                          <td style={{ padding: '0.8rem 1rem' }}>
+                          <td
+                            onClick={() => { setViewingItem(item); setViewingImageIndex(0); }}
+                            title="View Item Details & Discount"
+                            style={{ padding: '0.8rem 1rem', cursor: 'pointer' }}
+                          >
                             <img
                               src={item.image || (item.images && item.images[0]) || '/hero-bg.png'}
                               alt={item.model}
                               style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'contain', background: '#f1f5f9', border: '1px solid #e2e8f0' }}
                             />
                           </td>
-                          <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a' }}>{item.sku}</td>
-                          <td style={{ padding: '0.8rem 1rem' }}>
-                            <strong style={{ color: '#0f172a' }}>{item.brand}</strong> {item.model}
+                          <td
+                            onClick={() => { setViewingItem(item); setViewingImageIndex(0); }}
+                            title="View Item Details & Discount"
+                            style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#0f172a', cursor: 'pointer' }}
+                          >
+                            {item.sku}
+                          </td>
+                          <td
+                            onClick={() => { setViewingItem(item); setViewingImageIndex(0); }}
+                            title="Click to view item details & discount"
+                            style={{ padding: '0.8rem 1rem', cursor: 'pointer' }}
+                          >
+                            <span style={{ color: '#0284c7', fontWeight: 700 }}>{item.brand}</span>{' '}
+                            <span style={{ color: '#0f172a', fontWeight: 600, textDecoration: 'underline', textDecorationColor: '#bae6fd', textUnderlineOffset: '3px' }}>{item.model}</span>
                           </td>
                           <td style={{ padding: '0.8rem 1rem', color: '#64748b' }}>{item.category}</td>
                           <td style={{ padding: '0.8rem 1rem', fontWeight: 600, color: '#0284c7' }}>
