@@ -81,12 +81,16 @@ const isRepairService = (text: string) => {
 
 function computeReportMetrics({
   period = 'all',
+  startDate = '',
+  endDate = '',
   orders = [],
   dispatches = [],
   maintenanceSchedules = [],
   invoices = [],
 }: {
   period?: string;
+  startDate?: string;
+  endDate?: string;
   orders?: any[];
   dispatches?: any[];
   maintenanceSchedules?: any[];
@@ -95,6 +99,21 @@ function computeReportMetrics({
   const now = new Date();
 
   const isWithinPeriod = (dateObj: Date | string | null | undefined) => {
+    if (startDate || endDate) {
+      if (!dateObj) return false;
+      const d = new Date(dateObj);
+      if (isNaN(d.getTime())) return false;
+      if (startDate) {
+        const start = new Date(`${startDate}T00:00:00`);
+        if (d < start) return false;
+      }
+      if (endDate) {
+        const end = new Date(`${endDate}T23:59:59.999`);
+        if (d > end) return false;
+      }
+      return true;
+    }
+
     if (period === 'all') return true;
     if (!dateObj) return true;
     const d = new Date(dateObj);
@@ -527,6 +546,8 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || 'all';
+    const startDate = searchParams.get('startDate') || '';
+    const endDate = searchParams.get('endDate') || '';
 
     let orders: any[] = [];
     let dispatches: any[] = [];
@@ -567,6 +588,8 @@ export async function GET(request: Request) {
 
     const report = computeReportMetrics({
       period,
+      startDate,
+      endDate,
       orders,
       dispatches,
       maintenanceSchedules,
@@ -590,6 +613,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const period = body.period || 'all';
+    const startDate = body.startDate || '';
+    const endDate = body.endDate || '';
 
     let orders = Array.isArray(body.orders) ? body.orders : [];
     let dispatches = Array.isArray(body.dispatch) ? body.dispatch : [];
@@ -629,6 +654,8 @@ export async function POST(request: NextRequest) {
 
     const report = computeReportMetrics({
       period,
+      startDate,
+      endDate,
       orders,
       dispatches,
       maintenanceSchedules,

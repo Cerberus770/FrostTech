@@ -347,6 +347,8 @@ export default function AdminDashboard() {
   // Sales & Service Reports State
   const [reportsData, setReportsData] = useState<any>(null);
   const [reportsPeriod, setReportsPeriod] = useState<'all' | 'month' | 'week' | 'today'>('all');
+  const [reportsStartDate, setReportsStartDate] = useState<string>('');
+  const [reportsEndDate, setReportsEndDate] = useState<string>('');
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportBreakdownTab, setReportBreakdownTab] = useState<'all' | 'unitsSold' | 'unitsCleaned' | 'unitsRepaired' | 'spareParts' | 'transactions'>('all');
   const [reportSearchQuery, setReportSearchQuery] = useState('');
@@ -355,13 +357,15 @@ export default function AdminDashboard() {
   const [adminReceiptData, setAdminReceiptData] = useState<ReceiptData | null>(null);
   const [isAdminReceiptOpen, setIsAdminReceiptOpen] = useState(false);
 
-  const fetchReports = (period: string = reportsPeriod) => {
+  const fetchReports = (period: string = reportsPeriod, startDate: string = reportsStartDate, endDate: string = reportsEndDate) => {
     setReportsLoading(true);
     fetch(`/api/reports?period=${period}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         period,
+        startDate,
+        endDate,
         orders,
         dispatch,
         maintenance,
@@ -389,9 +393,9 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (activeTab === 'tab-reports') {
-      fetchReports(reportsPeriod);
+      fetchReports(reportsPeriod, reportsStartDate, reportsEndDate);
     }
-  }, [activeTab, reportsPeriod, orders, dispatch, maintenance]);
+  }, [activeTab, reportsPeriod, reportsStartDate, reportsEndDate, orders, dispatch, maintenance]);
 
   const fetchAuditLogs = async () => {
     setAuditLoading(true);
@@ -8126,35 +8130,69 @@ export default function AdminDashboard() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  {/* Period Filter Buttons */}
-                  <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-                    {[
-                      { key: 'all', label: 'All Time' },
-                      { key: 'month', label: 'This Month' },
-                      { key: 'week', label: 'This Week' },
-                      { key: 'today', label: 'Today' },
-                    ].map((p) => (
-                      <button
-                        key={p.key}
-                        onClick={() => {
-                          setReportsPeriod(p.key as any);
-                          fetchReports(p.key);
-                        }}
-                        style={{
-                          background: reportsPeriod === p.key ? '#052e80' : 'transparent',
-                          color: reportsPeriod === p.key ? '#ffffff' : '#475569',
-                          border: 'none',
-                          borderRadius: '8px',
-                          padding: '0.45rem 0.85rem',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
+                  {/* Calendar Date Range Picker */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', background: '#f1f5f9', padding: '5px 8px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                    <i className="fa-regular fa-calendar" style={{ color: '#052e80', fontSize: '0.85rem', marginLeft: '4px' }}></i>
+                    <input
+                      type="date"
+                      aria-label="Start Date"
+                      value={reportsStartDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReportsStartDate(val);
+                        fetchReports('all', val, reportsEndDate);
+                      }}
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '6px',
+                        padding: '0.32rem 0.5rem',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        background: '#ffffff',
+                      }}
+                    />
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>to</span>
+                    <input
+                      type="date"
+                      aria-label="End Date"
+                      value={reportsEndDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReportsEndDate(val);
+                        fetchReports('all', reportsStartDate, val);
+                      }}
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '6px',
+                        padding: '0.32rem 0.5rem',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        background: '#ffffff',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportsStartDate('');
+                        setReportsEndDate('');
+                        setReportsPeriod('all');
+                        fetchReports('all', '', '');
+                      }}
+                      style={{
+                        background: !reportsStartDate && !reportsEndDate ? '#052e80' : '#ffffff',
+                        color: !reportsStartDate && !reportsEndDate ? '#ffffff' : '#475569',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '6px',
+                        padding: '0.35rem 0.7rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      All Time
+                    </button>
                   </div>
 
                   <button
