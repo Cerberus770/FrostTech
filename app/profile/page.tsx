@@ -1277,28 +1277,6 @@ export default function ProfilePage() {
                 )}
               </a>
             </li>
-            <li>
-              <a
-                href="#"
-                onClick={(e) => { e.preventDefault(); changeTab('tab-settings'); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  textDecoration: 'none',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  color: activeTab === 'tab-settings' ? '#0284c7' : '#475569',
-                  background: activeTab === 'tab-settings' ? '#e0f2fe' : 'transparent',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <i className="fa-solid fa-gear" style={{ width: '20px', textAlign: 'center', color: '#0284c7' }}></i>
-                {!isSidebarCollapsed && <span>Settings</span>}
-              </a>
-            </li>
           </ul>
         </aside>
 
