@@ -94,6 +94,7 @@ export default function ProfilePage() {
   const [selectedAcIds, setSelectedAcIds] = useState<string[]>([]);
   const [selectedService, setSelectedService] = useState('Regular Cleaning (₱900)');
   const [servicePrices, setServicePrices] = useState<{ id: string; name: string; price: number; category: string }[]>([]);
+  const [dynamicBrands, setDynamicBrands] = useState<{ id: string; name: string; displayName: string; logo?: string | null }[]>([]);
   const [serviceNotes, setServiceNotes] = useState('');
 
   // Service Request Upfront Payment Modal State
@@ -310,6 +311,15 @@ export default function ProfilePage() {
     }
 
     let cancelled = false;
+    fetch('/api/brands')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setDynamicBrands(list);
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/service-prices')
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
@@ -541,7 +551,9 @@ export default function ProfilePage() {
     showToast(`${name} added to cart!`);
   };
 
-  const defaultBrands = ['Carrier', 'Chiq', 'iFFALCON', 'Midea', 'Samsung', 'TCL'];
+  const defaultBrands = dynamicBrands.length > 0
+    ? dynamicBrands.map((b) => b.name)
+    : ['Carrier', 'Chiq', 'iFFALCON', 'Midea', 'Samsung', 'TCL'];
   const availableBrands = Array.from(
     new Set([
       ...defaultBrands,
