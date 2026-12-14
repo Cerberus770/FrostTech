@@ -9,6 +9,7 @@ import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { compressAndUploadImage } from '@/lib/upload-image';
+import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
 interface InventoryItem {
   id: string;
@@ -11577,25 +11578,64 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedInstallment(null)}
-                      style={{
-                        background: 'rgba(255,255,255,0.15)',
-                        border: 'none',
-                        color: '#ffffff',
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '50%',
-                        cursor: 'pointer',
-                        fontSize: '1rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <i className="fa-solid fa-xmark"></i>
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          generateInstallmentApplicationPdf({
+                            appId: selectedInstallment.appId,
+                            fullName:
+                              selectedInstallment.user?.firstName || selectedInstallment.user?.lastName
+                                ? `${selectedInstallment.user?.firstName || ''} ${selectedInstallment.user?.lastName || ''}`.trim()
+                                : selectedInstallment.name,
+                            address: selectedInstallment.location || '',
+                            phone: selectedInstallment.user?.phone || '',
+                            email: selectedInstallment.user?.email || '',
+                            employer: selectedInstallment.employer || '',
+                            income: selectedInstallment.income || '',
+                            acUnit: selectedInstallment.item || '',
+                            totalContractPrice: fin.totalPrice,
+                            downpayment: fin.downpayment,
+                            term: fin.term,
+                            startDate: selectedInstallment.date,
+                          });
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          background: '#ffffff',
+                          color: '#052e80',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0.45rem 0.85rem',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <i className="fa-solid fa-file-pdf" style={{ color: '#dc2626' }}></i> Print Application Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedInstallment(null)}
+                        style={{
+                          background: 'rgba(255,255,255,0.15)',
+                          border: 'none',
+                          color: '#ffffff',
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '50%',
+                          cursor: 'pointer',
+                          fontSize: '1rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <i className="fa-solid fa-xmark"></i>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Internal Sub-Tabs Navigation */}

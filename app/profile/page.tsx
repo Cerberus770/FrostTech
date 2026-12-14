@@ -10,6 +10,7 @@ import { useConfirmModal } from '@/components/ConfirmModal';
 import { products as fallbackProducts } from '@/lib/products';
 import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
 import { compressAndUploadImage } from '@/lib/upload-image';
+import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
 interface DBProduct {
   id: string;
@@ -119,7 +120,7 @@ export default function ProfilePage() {
 
   // Register New AC in Settings
   const [showRegisterForm, setShowRegisterForm] = useState(false);
-    const [regYearAcquired, setRegYearAcquired] = useState('2025');
+  const [regYearAcquired, setRegYearAcquired] = useState('2025');
   const [regLat, setRegLat] = useState<number | null>(8.4864);
   const [regLng, setRegLng] = useState<number | null>(124.6521);
   const [regBrandModel, setRegBrandModel] = useState('');
@@ -153,7 +154,7 @@ export default function ProfilePage() {
     try {
       const saved = JSON.parse(localStorage.getItem('frostTechArchivedOrders') || '[]');
       if (Array.isArray(saved)) setManualArchivedOrderIds(saved);
-    } catch {}
+    } catch { }
   }, []);
 
   const isOrderSuccessful = (order: any) => {
@@ -331,7 +332,7 @@ export default function ProfilePage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : { authenticated: false, user: null }))
@@ -495,7 +496,7 @@ export default function ProfilePage() {
           const data = await res.json();
           isNew = data.isNewCustomer;
           setIsNewCustomer(isNew);
-        } catch (e) {}
+        } catch (e) { }
       } else {
         isNew = true;
       }
@@ -589,7 +590,7 @@ export default function ProfilePage() {
       selectedCategory === 'All'
         ? true
         : item.category.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-                    (selectedCategory === 'Spare Parts' && isSpareCategory);
+        (selectedCategory === 'Spare Parts' && isSpareCategory);
 
     const matchesPrice =
       selectedPrices.length === 0 ||
@@ -1339,7 +1340,7 @@ export default function ProfilePage() {
                       Floor Standing
                     </a>
                   </li>
-                  
+
                   <li className={selectedCategory === 'Spare Parts' ? 'active' : ''}>
                     <a href="#products" onClick={(e) => { e.preventDefault(); setSelectedCategory('Spare Parts'); document.getElementById('dashboard-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
                       Spare Parts
@@ -1809,10 +1810,10 @@ export default function ProfilePage() {
                                 {isPending
                                   ? '⏳ Under Admin Review (Pending CI)'
                                   : inst.status === 'CI_ACCEPTED'
-                                  ? '✅ Accepted for CI'
-                                  : inst.status === 'COMPLETED'
-                                  ? '🎉 Approved & Active'
-                                  : 'Rejected'}
+                                    ? '✅ Accepted for CI'
+                                    : inst.status === 'COMPLETED'
+                                      ? '🎉 Approved & Active'
+                                      : 'Rejected'}
                               </span>
                             </div>
                             <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Applied: {inst.date}</span>
@@ -1878,32 +1879,69 @@ export default function ProfilePage() {
                             </div>
                           </div>
 
-                          {isAccepted && (
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                             <button
                               type="button"
                               onClick={() => {
-                                changeTab('tab-myacs');
-                                setSelectedInstallmentDetails({ inst, fin });
+                                generateInstallmentApplicationPdf({
+                                  appId: inst.appId,
+                                  fullName: userName || inst.name,
+                                  address: inst.location || '',
+                                  phone: userPhone || '',
+                                  email: userEmail || '',
+                                  employer: inst.employer || '',
+                                  income: inst.income || '',
+                                  acUnit: inst.item || '',
+                                  totalContractPrice: fin.totalPrice,
+                                  downpayment: fin.downpayment,
+                                  term: fin.term,
+                                  startDate: inst.date,
+                                });
                               }}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '6px',
-                                background: '#0284c7',
-                                color: '#ffffff',
-                                border: 'none',
+                                background: '#ffffff',
+                                color: '#052e80',
+                                border: '1.5px solid #cbd5e1',
                                 borderRadius: '8px',
-                                padding: '0.55rem 1.1rem',
+                                padding: '0.55rem 0.95rem',
                                 fontSize: '0.84rem',
                                 fontWeight: 700,
                                 cursor: 'pointer',
-                                boxShadow: '0 2px 6px rgba(2, 132, 199, 0.25)',
                               }}
                             >
-                              <i className="fa-solid fa-fan"></i>
-                              View in My AC Units &rarr;
+                              <i className="fa-solid fa-file-pdf" style={{ color: '#dc2626' }}></i> Application Form (PDF)
                             </button>
-                          )}
+
+                            {isAccepted && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  changeTab('tab-myacs');
+                                  setSelectedInstallmentDetails({ inst, fin });
+                                }}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  background: '#0284c7',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  padding: '0.55rem 1.1rem',
+                                  fontSize: '0.84rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  boxShadow: '0 2px 6px rgba(2, 132, 199, 0.25)',
+                                }}
+                              >
+                                <i className="fa-solid fa-fan"></i>
+                                View in My AC Units &rarr;
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         {/* Status Message Banner */}
@@ -1963,170 +2001,170 @@ export default function ProfilePage() {
                   {orders
                     .filter((order) => (ordersView === 'archived' ? isOrderArchived(order) : !isOrderArchived(order)))
                     .map((order) => {
-                    const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
-                    const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
-                    const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
-                    const isCashOnArrival = order.payment?.toLowerCase().includes('cash');
-                    const isPaid = order.hasDownpayment || isOrderCompleted;
+                      const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
+                      const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
+                      const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
+                      const isCashOnArrival = order.payment?.toLowerCase().includes('cash');
+                      const isPaid = order.hasDownpayment || isOrderCompleted;
 
-                    return (
-                      <div
-                        key={order.id}
-                        style={{
-                          background: '#ffffff',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '16px',
-                          padding: '1.5rem',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 700 }}>
-                                Order {order.orderNo}
-                              </h3>
-                              <span
-                                style={{
-                                  fontSize: '0.78rem',
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  fontWeight: 700,
-                                  background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
-                                  color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
-                                }}
-                              >
-                                {isOrderCompleted ? 'COMPLETED' : order.status}
-                              </span>
-                            </div>
-                            <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Placed: {order.date}</span>
-                          </div>
-
-                          {/* Payment status badge */}
-                          <div>
-                            {isPaid ? (
-                              <span style={{ background: '#dcfce7', color: '#16a34a', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                <i className="fa-solid fa-check-circle" style={{ marginRight: '6px' }}></i>
-                                {isCashOnArrival && isOrderCompleted ? 'Paid on Delivery' : isOrderCompleted ? 'Payment Settled' : 'Downpayment Verified'}
-                              </span>
-                            ) : isCashOnArrival ? (
-                              <span style={{ background: '#fef3c7', color: '#b45309', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                <i className="fa-solid fa-money-bill-wave" style={{ marginRight: '6px' }}></i> Pay on Delivery (Cash on Arrival)
-                              </span>
-                            ) : (
-                              <span style={{ background: '#fee2e2', color: '#dc2626', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '6px' }}></i> Pending Payment
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-                          <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Item</span>
-                            <p style={{ margin: '4px 0 0', fontWeight: 600, color: '#0f172a' }}>{order.item}</p>
-                          </div>
-                          <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery Location</span>
-                            <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.location?.split('| COORDS:')[0].trim()}</p>
-                          </div>
-                          <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Payment Mode</span>
-                            <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.payment}</p>
-                          </div>
-                        </div>
-
-                        {/* Order Total & Official Receipt Button */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0', marginTop: '0.5rem' }}>
-                          <div>
-                            <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Total Amount</span>
-                            <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#052e80' }}>
-                              ₱{(order.price || (order.hasDownpayment ? 32000 : 26500)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => openOrderReceipt(order)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              background: '#e0f2fe',
-                              color: '#0369a1',
-                              border: '1px solid #bae6fd',
-                              borderRadius: '8px',
-                              padding: '0.45rem 0.95rem',
-                              fontSize: '0.82rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                              boxShadow: '0 1px 3px rgba(2, 132, 199, 0.08)',
-                            }}
-                          >
-                            <i className="fa-solid fa-receipt" style={{ color: '#0284c7' }}></i>
-                            View / Print Official Receipt
-                          </button>
-                        </div>
-
-                        {/* Cancelled notice */}
-                        {order.status === 'Cancelled' && (
-                          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '0.85rem 1rem', color: '#b91c1c', fontSize: '0.88rem' }}>
-                            <i className="fa-solid fa-circle-xmark" style={{ marginRight: '6px' }}></i>
-                            This order was cancelled.
-                          </div>
-                        )}
-
-                        {/* Dispatch / Delivery status info */}
-                        {dispatchItem && (
-                          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <i className="fa-solid fa-truck-ramp-box" style={{ color: '#16a34a', fontSize: '1.2rem' }}></i>
+                      return (
+                        <div
+                          key={order.id}
+                          style={{
+                            background: '#ffffff',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '16px',
+                            padding: '1.5rem',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
                             <div>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#15803d' }}>
-                                Dispatch Status: {dispatchItem.status}
-                              </span>
-                              {dispatchItem.scheduledDate && (
-                                <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#166534' }}>
-                                  Scheduled Delivery Date: <strong>{dispatchItem.scheduledDate}</strong>
-                                </p>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 700 }}>
+                                  Order {order.orderNo}
+                                </h3>
+                                <span
+                                  style={{
+                                    fontSize: '0.78rem',
+                                    padding: '4px 10px',
+                                    borderRadius: '999px',
+                                    fontWeight: 700,
+                                    background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
+                                    color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
+                                  }}
+                                >
+                                  {isOrderCompleted ? 'COMPLETED' : order.status}
+                                </span>
+                              </div>
+                              <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Placed: {order.date}</span>
+                            </div>
+
+                            {/* Payment status badge */}
+                            <div>
+                              {isPaid ? (
+                                <span style={{ background: '#dcfce7', color: '#16a34a', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
+                                  <i className="fa-solid fa-check-circle" style={{ marginRight: '6px' }}></i>
+                                  {isCashOnArrival && isOrderCompleted ? 'Paid on Delivery' : isOrderCompleted ? 'Payment Settled' : 'Downpayment Verified'}
+                                </span>
+                              ) : isCashOnArrival ? (
+                                <span style={{ background: '#fef3c7', color: '#b45309', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
+                                  <i className="fa-solid fa-money-bill-wave" style={{ marginRight: '6px' }}></i> Pay on Delivery (Cash on Arrival)
+                                </span>
+                              ) : (
+                                <span style={{ background: '#fee2e2', color: '#dc2626', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
+                                  <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '6px' }}></i> Pending Payment
+                                </span>
                               )}
                             </div>
                           </div>
-                        )}
 
-                        {isOrderSuccessful(order) && (
-                          <div style={{ marginTop: '0.9rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                              {isOrderAutoArchived(order)
-                                ? 'Auto-archived (completed over 3 days ago)'
-                                : 'Completed order (auto-archives after 3 days)'}
-                            </span>
-                            {!isOrderAutoArchived(order) && (
-                              <button
-                                type="button"
-                                onClick={() => toggleManualArchiveOrder(order.id)}
-                                style={{
-                                  padding: '0.4rem 0.85rem',
-                                  borderRadius: '8px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#f8fafc',
-                                  color: '#334155',
-                                  fontWeight: 600,
-                                  fontSize: '0.8rem',
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                }}
-                              >
-                                <i className="fa-solid fa-box-archive"></i>
-                                {manualArchivedOrderIds.includes(order.id) ? 'Restore to Active' : 'Archive Order'}
-                              </button>
-                            )}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                            <div>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Item</span>
+                              <p style={{ margin: '4px 0 0', fontWeight: 600, color: '#0f172a' }}>{order.item}</p>
+                            </div>
+                            <div>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery Location</span>
+                              <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.location?.split('| COORDS:')[0].trim()}</p>
+                            </div>
+                            <div>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Payment Mode</span>
+                              <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.payment}</p>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+
+                          {/* Order Total & Official Receipt Button */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0', marginTop: '0.5rem' }}>
+                            <div>
+                              <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Total Amount</span>
+                              <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#052e80' }}>
+                                ₱{(order.price || (order.hasDownpayment ? 32000 : 26500)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openOrderReceipt(order)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                background: '#e0f2fe',
+                                color: '#0369a1',
+                                border: '1px solid #bae6fd',
+                                borderRadius: '8px',
+                                padding: '0.45rem 0.95rem',
+                                fontSize: '0.82rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                transition: 'all 0.2s',
+                                boxShadow: '0 1px 3px rgba(2, 132, 199, 0.08)',
+                              }}
+                            >
+                              <i className="fa-solid fa-receipt" style={{ color: '#0284c7' }}></i>
+                              View / Print Official Receipt
+                            </button>
+                          </div>
+
+                          {/* Cancelled notice */}
+                          {order.status === 'Cancelled' && (
+                            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '0.85rem 1rem', color: '#b91c1c', fontSize: '0.88rem' }}>
+                              <i className="fa-solid fa-circle-xmark" style={{ marginRight: '6px' }}></i>
+                              This order was cancelled.
+                            </div>
+                          )}
+
+                          {/* Dispatch / Delivery status info */}
+                          {dispatchItem && (
+                            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <i className="fa-solid fa-truck-ramp-box" style={{ color: '#16a34a', fontSize: '1.2rem' }}></i>
+                              <div>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#15803d' }}>
+                                  Dispatch Status: {dispatchItem.status}
+                                </span>
+                                {dispatchItem.scheduledDate && (
+                                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#166534' }}>
+                                    Scheduled Delivery Date: <strong>{dispatchItem.scheduledDate}</strong>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {isOrderSuccessful(order) && (
+                            <div style={{ marginTop: '0.9rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                                {isOrderAutoArchived(order)
+                                  ? 'Auto-archived (completed over 3 days ago)'
+                                  : 'Completed order (auto-archives after 3 days)'}
+                              </span>
+                              {!isOrderAutoArchived(order) && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleManualArchiveOrder(order.id)}
+                                  style={{
+                                    padding: '0.4rem 0.85rem',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#f8fafc',
+                                    color: '#334155',
+                                    fontWeight: 600,
+                                    fontSize: '0.8rem',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                  }}
+                                >
+                                  <i className="fa-solid fa-box-archive"></i>
+                                  {manualArchivedOrderIds.includes(order.id) ? 'Restore to Active' : 'Archive Order'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </div>
@@ -2300,306 +2338,306 @@ export default function ProfilePage() {
                           gap: '1.25rem',
                         }}
                       >
-                    {registeredACs.map((ac) => {
-                      const isSelected = selectedAcIds.includes(ac.id);
-                      const matchedInst = installments.find((inst) => {
-                        const instItem = (inst.item || '').toLowerCase();
-                        const acModel = (ac.brandModel || '').toLowerCase();
-                        return (
-                          instItem.includes(acModel) ||
-                          acModel.includes(instItem) ||
-                          (ac.installmentId && inst.id === ac.installmentId)
-                        );
-                      });
-                      const isInstallmentUnit = ac.paymentType === 'Installment' || !!matchedInst;
-                      const fin = isInstallmentUnit ? getInstallmentFinancials(matchedInst, ac) : null;
+                        {registeredACs.map((ac) => {
+                          const isSelected = selectedAcIds.includes(ac.id);
+                          const matchedInst = installments.find((inst) => {
+                            const instItem = (inst.item || '').toLowerCase();
+                            const acModel = (ac.brandModel || '').toLowerCase();
+                            return (
+                              instItem.includes(acModel) ||
+                              acModel.includes(instItem) ||
+                              (ac.installmentId && inst.id === ac.installmentId)
+                            );
+                          });
+                          const isInstallmentUnit = ac.paymentType === 'Installment' || !!matchedInst;
+                          const fin = isInstallmentUnit ? getInstallmentFinancials(matchedInst, ac) : null;
 
-                      return (
-                        <div
-                          key={ac.id}
-                          style={{
-                            background: '#ffffff',
-                            border: isSelected ? '2px solid #0284c7' : isInstallmentUnit ? '1.5px solid #bae6fd' : '1px solid #e2e8f0',
-                            borderRadius: '16px',
-                            padding: '1.4rem',
-                            boxShadow: isSelected ? '0 8px 24px -4px rgba(2, 132, 199, 0.2)' : '0 2px 6px rgba(0,0,0,0.04)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            position: 'relative',
-                            transition: 'all 0.2s ease',
-                          }}
-                        >
-                          {/* Header: Checkbox + Badges */}
-                          <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '6px' }}>
-                              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleAcSelect(ac.id)}
-                                  style={{ width: '19px', height: '19px', accentColor: '#0284c7', cursor: 'pointer' }}
-                                />
-                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: isSelected ? '#0284c7' : '#64748b' }}>
-                                  {isSelected ? 'Selected' : 'Select'}
-                                </span>
-                              </label>
-
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                {isInstallmentUnit && fin && (
-                                  <span
-                                    onClick={() => setSelectedInstallmentDetails({ ac, inst: matchedInst, fin })}
-                                    style={{
-                                      fontSize: '0.72rem',
-                                      background: '#eff6ff',
-                                      color: '#1d4ed8',
-                                      border: '1px solid #bfdbfe',
-                                      padding: '3px 8px',
-                                      borderRadius: '999px',
-                                      fontWeight: 800,
-                                      cursor: 'pointer',
-                                    }}
-                                    title="Click to view installment schedule and remaining balance"
-                                  >
-                                    <i className="fa-solid fa-coins" style={{ marginRight: '3px' }}></i> Installment
-                                  </span>
-                                )}
-
-                                {ac.purchasedFromStore ? (
-                                  <span style={{ fontSize: '0.72rem', background: '#e0f2fe', color: '#0284c7', padding: '3px 8px', borderRadius: '999px', fontWeight: 700 }}>
-                                    FrostTech Unit
-                                  </span>
-                                ) : ac.isEnrolledMaintenance ? (
-                                  <span style={{ fontSize: '0.72rem', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '3px 8px', borderRadius: '999px', fontWeight: 700 }}>
-                                    <i className="fa-solid fa-shield-check"></i> Enrolled (6-Mo)
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: '0.72rem', background: '#f1f5f9', color: '#64748b', padding: '3px 8px', borderRadius: '999px', fontWeight: 600 }}>
-                                    External Unit
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* AC icon & details */}
+                          return (
                             <div
+                              key={ac.id}
                               style={{
+                                background: '#ffffff',
+                                border: isSelected ? '2px solid #0284c7' : isInstallmentUnit ? '1.5px solid #bae6fd' : '1px solid #e2e8f0',
+                                borderRadius: '16px',
+                                padding: '1.4rem',
+                                boxShadow: isSelected ? '0 8px 24px -4px rgba(2, 132, 199, 0.2)' : '0 2px 6px rgba(0,0,0,0.04)',
                                 display: 'flex',
-                                alignItems: 'center',
-                                gap: '12px',
-                                marginBottom: '1rem',
-                                cursor: isInstallmentUnit ? 'pointer' : 'default',
-                              }}
-                              onClick={() => {
-                                if (isInstallmentUnit && fin) {
-                                  setSelectedInstallmentDetails({ ac, inst: matchedInst, fin });
-                                }
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                position: 'relative',
+                                transition: 'all 0.2s ease',
                               }}
                             >
-                              <div
-                                style={{
-                                  width: '48px',
-                                  height: '48px',
-                                  borderRadius: '12px',
-                                  background: 'linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 100%)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  color: '#0284c7',
-                                  fontSize: '1.5rem',
-                                }}
-                              >
-                                <i className="fa-solid fa-snowflake"></i>
-                              </div>
+                              {/* Header: Checkbox + Badges */}
                               <div>
-                                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 700 }}>
-                                  {ac.brandModel}
-                                </h3>
-                                <span style={{ fontSize: '0.82rem', color: '#0284c7', fontWeight: 600 }}>
-                                  <i className="fa-solid fa-location-dot" style={{ marginRight: '4px' }}></i> {ac.location}
-                                </span>
-                              </div>
-                            </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '6px' }}>
+                                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={() => toggleAcSelect(ac.id)}
+                                      style={{ width: '19px', height: '19px', accentColor: '#0284c7', cursor: 'pointer' }}
+                                    />
+                                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: isSelected ? '#0284c7' : '#64748b' }}>
+                                      {isSelected ? 'Selected' : 'Select'}
+                                    </span>
+                                  </label>
 
-                            {/* Prominent Installment Remaining Balance Card */}
-                            {isInstallmentUnit && fin && (
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedInstallmentDetails({ ac, inst: matchedInst, fin });
-                                }}
-                                style={{
-                                  background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-                                  border: '1.5px solid #bae6fd',
-                                  borderRadius: '12px',
-                                  padding: '0.85rem 1rem',
-                                  marginBottom: '1rem',
-                                  cursor: 'pointer',
-                                  boxShadow: '0 2px 6px rgba(2, 132, 199, 0.08)',
-                                  transition: 'transform 0.15s ease',
-                                }}
-                                title="Click to view full payment schedule and months to pay"
-                              >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                                  <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                    Remaining Balance
-                                  </span>
-                                  <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0284c7' }}>
-                                    ₱{fin.remainingBalance.toLocaleString()}
-                                  </span>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                    {isInstallmentUnit && fin && (
+                                      <span
+                                        onClick={() => setSelectedInstallmentDetails({ ac, inst: matchedInst, fin })}
+                                        style={{
+                                          fontSize: '0.72rem',
+                                          background: '#eff6ff',
+                                          color: '#1d4ed8',
+                                          border: '1px solid #bfdbfe',
+                                          padding: '3px 8px',
+                                          borderRadius: '999px',
+                                          fontWeight: 800,
+                                          cursor: 'pointer',
+                                        }}
+                                        title="Click to view installment schedule and remaining balance"
+                                      >
+                                        <i className="fa-solid fa-coins" style={{ marginRight: '3px' }}></i> Installment
+                                      </span>
+                                    )}
+
+                                    {ac.purchasedFromStore ? (
+                                      <span style={{ fontSize: '0.72rem', background: '#e0f2fe', color: '#0284c7', padding: '3px 8px', borderRadius: '999px', fontWeight: 700 }}>
+                                        FrostTech Unit
+                                      </span>
+                                    ) : ac.isEnrolledMaintenance ? (
+                                      <span style={{ fontSize: '0.72rem', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '3px 8px', borderRadius: '999px', fontWeight: 700 }}>
+                                        <i className="fa-solid fa-shield-check"></i> Enrolled (6-Mo)
+                                      </span>
+                                    ) : (
+                                      <span style={{ fontSize: '0.72rem', background: '#f1f5f9', color: '#64748b', padding: '3px 8px', borderRadius: '999px', fontWeight: 600 }}>
+                                        External Unit
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#475569', marginBottom: '6px' }}>
-                                  <span>Amortization ({fin.term} Mos):</span>
-                                  <strong style={{ color: fin.remainingMonthsCount > 0 ? '#b45309' : '#16a34a' }}>
-                                    {fin.paidMonthsCount} of {fin.term} Mos Paid ({fin.remainingMonthsCount} left)
-                                  </strong>
-                                </div>
-                                {/* Progress Bar */}
-                                <div style={{ width: '100%', height: '6px', background: '#cbd5e1', borderRadius: '999px', overflow: 'hidden' }}>
+
+                                {/* AC icon & details */}
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px',
+                                    marginBottom: '1rem',
+                                    cursor: isInstallmentUnit ? 'pointer' : 'default',
+                                  }}
+                                  onClick={() => {
+                                    if (isInstallmentUnit && fin) {
+                                      setSelectedInstallmentDetails({ ac, inst: matchedInst, fin });
+                                    }
+                                  }}
+                                >
                                   <div
                                     style={{
-                                      width: `${fin.progressPercent}%`,
-                                      height: '100%',
-                                      background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
-                                      borderRadius: '999px',
+                                      width: '48px',
+                                      height: '48px',
+                                      borderRadius: '12px',
+                                      background: 'linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 100%)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: '#0284c7',
+                                      fontSize: '1.5rem',
                                     }}
-                                  />
+                                  >
+                                    <i className="fa-solid fa-snowflake"></i>
+                                  </div>
+                                  <div>
+                                    <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a', fontWeight: 700 }}>
+                                      {ac.brandModel}
+                                    </h3>
+                                    <span style={{ fontSize: '0.82rem', color: '#0284c7', fontWeight: 600 }}>
+                                      <i className="fa-solid fa-location-dot" style={{ marginRight: '4px' }}></i> {ac.location}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.73rem', color: '#0369a1', fontWeight: 700 }}>
-                                    ₱{fin.monthlyAmortization.toLocaleString()}/mo
-                                  </span>
-                                  <span style={{ fontSize: '0.73rem', color: '#0284c7', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <i className="fa-solid fa-calendar-days"></i> Months to Pay &rarr;
-                                  </span>
+
+                                {/* Prominent Installment Remaining Balance Card */}
+                                {isInstallmentUnit && fin && (
+                                  <div
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedInstallmentDetails({ ac, inst: matchedInst, fin });
+                                    }}
+                                    style={{
+                                      background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+                                      border: '1.5px solid #bae6fd',
+                                      borderRadius: '12px',
+                                      padding: '0.85rem 1rem',
+                                      marginBottom: '1rem',
+                                      cursor: 'pointer',
+                                      boxShadow: '0 2px 6px rgba(2, 132, 199, 0.08)',
+                                      transition: 'transform 0.15s ease',
+                                    }}
+                                    title="Click to view full payment schedule and months to pay"
+                                  >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                      <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                        Remaining Balance
+                                      </span>
+                                      <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0284c7' }}>
+                                        ₱{fin.remainingBalance.toLocaleString()}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#475569', marginBottom: '6px' }}>
+                                      <span>Amortization ({fin.term} Mos):</span>
+                                      <strong style={{ color: fin.remainingMonthsCount > 0 ? '#b45309' : '#16a34a' }}>
+                                        {fin.paidMonthsCount} of {fin.term} Mos Paid ({fin.remainingMonthsCount} left)
+                                      </strong>
+                                    </div>
+                                    {/* Progress Bar */}
+                                    <div style={{ width: '100%', height: '6px', background: '#cbd5e1', borderRadius: '999px', overflow: 'hidden' }}>
+                                      <div
+                                        style={{
+                                          width: `${fin.progressPercent}%`,
+                                          height: '100%',
+                                          background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
+                                          borderRadius: '999px',
+                                        }}
+                                      />
+                                    </div>
+                                    <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ fontSize: '0.73rem', color: '#0369a1', fontWeight: 700 }}>
+                                        ₱{fin.monthlyAmortization.toLocaleString()}/mo
+                                      </span>
+                                      <span style={{ fontSize: '0.73rem', color: '#0284c7', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                        <i className="fa-solid fa-calendar-days"></i> Months to Pay &rarr;
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div style={{ background: '#f8fafc', padding: '0.8rem', borderRadius: '10px', fontSize: '0.82rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '1rem' }}>
+                                  <div><strong>Type:</strong> {ac.acType}</div>
+                                  <div><strong>Capacity:</strong> {ac.horsepower}</div>
+                                  <div><strong>Location Address:</strong> {ac.fullAddress || 'Main Profile Address'}</div>
+                                  <div><strong>Date Added:</strong> {ac.createdAt ? new Date(ac.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recently Added'}</div>
                                 </div>
                               </div>
-                            )}
 
-                            <div style={{ background: '#f8fafc', padding: '0.8rem', borderRadius: '10px', fontSize: '0.82rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '1rem' }}>
-                              <div><strong>Type:</strong> {ac.acType}</div>
-                              <div><strong>Capacity:</strong> {ac.horsepower}</div>
-                              <div><strong>Location Address:</strong> {ac.fullAddress || 'Main Profile Address'}</div>
-                              <div><strong>Date Added:</strong> {ac.createdAt ? new Date(ac.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recently Added'}</div>
+                              {/* Footer action: Clickable to edit info/location & Months to pay */}
+                              <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.9rem', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {isInstallmentUnit && fin && (
+                                  <button
+                                    onClick={() => setSelectedInstallmentDetails({ ac, inst: matchedInst, fin })}
+                                    title="View Installment Schedule & Months to Pay"
+                                    style={{
+                                      flex: 1,
+                                      padding: '0.6rem 0.85rem',
+                                      background: '#e0f2fe',
+                                      border: '1px solid #7dd3fc',
+                                      borderRadius: '8px',
+                                      color: '#0369a1',
+                                      fontWeight: 700,
+                                      fontSize: '0.8rem',
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      gap: '5px',
+                                    }}
+                                  >
+                                    <i className="fa-solid fa-calendar-check" style={{ color: '#0284c7' }}></i>
+                                    Months to Pay ({fin.remainingMonthsCount} Left)
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => openEditAcModal(ac)}
+                                  style={{
+                                    flex: isInstallmentUnit ? '0 0 auto' : 1,
+                                    padding: '0.6rem',
+                                    background: '#f1f5f9',
+                                    border: '1px solid #cbd5e1',
+                                    borderRadius: '8px',
+                                    color: '#0f172a',
+                                    fontWeight: 600,
+                                    fontSize: '0.82rem',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '6px',
+                                  }}
+                                >
+                                  <i className="fa-solid fa-pen-to-square" style={{ color: '#0284c7' }}></i> Edit Info
+                                </button>
+                                {ac.isEnrolledMaintenance ? (
+                                  <button
+                                    onClick={() => handleUnenrollAc(ac)}
+                                    title="Cancel Maintenance Monitoring"
+                                    style={{
+                                      padding: '0.6rem 0.85rem',
+                                      background: '#fef2f2',
+                                      border: '1px solid #fecaca',
+                                      borderRadius: '8px',
+                                      color: '#dc2626',
+                                      fontWeight: 700,
+                                      fontSize: '0.8rem',
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                    }}
+                                  >
+                                    <i className="fa-solid fa-shield-halved"></i> Unenroll
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      openEnrollModal(ac.id);
+                                    }}
+                                    title="Enroll in 6-Month Maintenance Monitoring"
+                                    style={{
+                                      padding: '0.6rem 0.85rem',
+                                      background: '#fffbeb',
+                                      border: '1px solid #fde68a',
+                                      borderRadius: '8px',
+                                      color: '#b45309',
+                                      fontWeight: 700,
+                                      fontSize: '0.8rem',
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                    }}
+                                  >
+                                    <i className="fa-solid fa-shield-heart" style={{ color: '#d97706' }}></i> Enroll
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
-
-                          {/* Footer action: Clickable to edit info/location & Months to pay */}
-                          <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.9rem', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            {isInstallmentUnit && fin && (
-                              <button
-                                onClick={() => setSelectedInstallmentDetails({ ac, inst: matchedInst, fin })}
-                                title="View Installment Schedule & Months to Pay"
-                                style={{
-                                  flex: 1,
-                                  padding: '0.6rem 0.85rem',
-                                  background: '#e0f2fe',
-                                  border: '1px solid #7dd3fc',
-                                  borderRadius: '8px',
-                                  color: '#0369a1',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: '5px',
-                                }}
-                              >
-                                <i className="fa-solid fa-calendar-check" style={{ color: '#0284c7' }}></i>
-                                Months to Pay ({fin.remainingMonthsCount} Left)
-                              </button>
-                            )}
-                            <button
-                              onClick={() => openEditAcModal(ac)}
-                              style={{
-                                flex: isInstallmentUnit ? '0 0 auto' : 1,
-                                padding: '0.6rem',
-                                background: '#f1f5f9',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: '8px',
-                                color: '#0f172a',
-                                fontWeight: 600,
-                                fontSize: '0.82rem',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '6px',
-                              }}
-                            >
-                              <i className="fa-solid fa-pen-to-square" style={{ color: '#0284c7' }}></i> Edit Info
-                            </button>
-                            {ac.isEnrolledMaintenance ? (
-                              <button
-                                onClick={() => handleUnenrollAc(ac)}
-                                title="Cancel Maintenance Monitoring"
-                                style={{
-                                  padding: '0.6rem 0.85rem',
-                                  background: '#fef2f2',
-                                  border: '1px solid #fecaca',
-                                  borderRadius: '8px',
-                                  color: '#dc2626',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                }}
-                              >
-                                <i className="fa-solid fa-shield-halved"></i> Unenroll
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  openEnrollModal(ac.id);
-                                }}
-                                title="Enroll in 6-Month Maintenance Monitoring"
-                                style={{
-                                  padding: '0.6rem 0.85rem',
-                                  background: '#fffbeb',
-                                  border: '1px solid #fde68a',
-                                  borderRadius: '8px',
-                                  color: '#b45309',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                }}
-                              >
-                                <i className="fa-solid fa-shield-heart" style={{ color: '#d97706' }}></i> Enroll
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          );
+                        })}
+                      </div>
                     )}
 
                     {/* Unlinked Accepted Installment Accounts (CI Accepted / Completed from Store) */}
                     {unlinkedAcceptedInstallments.length > 0 && (
                       <div style={{ marginTop: registeredACs.length > 0 ? '2.5rem' : '0' }}>
-                      <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <i className="fa-solid fa-file-invoice-dollar" style={{ color: '#0284c7', fontSize: '1.2rem' }}></i>
-                        <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', fontWeight: 800 }}>
-                          Approved Installment Air Conditioners
-                        </h3>
-                        <span style={{ background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700 }}>
-                          Active Ledger
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(3, 1fr)',
-                          gap: '1.25rem',
-                        }}
-                      >
-                        {unlinkedAcceptedInstallments.map((inst) => {
+                        <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <i className="fa-solid fa-file-invoice-dollar" style={{ color: '#0284c7', fontSize: '1.2rem' }}></i>
+                          <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', fontWeight: 800 }}>
+                            Approved Installment Air Conditioners
+                          </h3>
+                          <span style={{ background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700 }}>
+                            Active Ledger
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, 1fr)',
+                            gap: '1.25rem',
+                          }}
+                        >
+                          {unlinkedAcceptedInstallments.map((inst) => {
                             const fin = getInstallmentFinancials(inst);
                             return (
                               <div
@@ -2701,12 +2739,12 @@ export default function ProfilePage() {
                               </div>
                             );
                           })}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+                    )}
+                  </>
+                );
+              })()}
 
               {/* Separate Service Requests (SRV-) and Maintenance Monitoring Schedules (MNT-) */}
               {(() => {
@@ -3367,7 +3405,7 @@ export default function ProfilePage() {
 
                 {/* Add Address Form Modal / Inline */}
                 {showAddAddressModal && (
-                  <form 
+                  <form
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (!newAddrFull.trim()) return;
@@ -3401,8 +3439,8 @@ export default function ProfilePage() {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem', marginBottom: '0.8rem' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '4px' }}>Address Label</label>
-                        <select 
-                          value={newAddrLabel} 
+                        <select
+                          value={newAddrLabel}
                           onChange={e => setNewAddrLabel(e.target.value)}
                           style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                         >
@@ -3415,10 +3453,10 @@ export default function ProfilePage() {
                       </div>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '4px' }}>Contact Phone</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. 09171234567" 
-                          value={newAddrPhone} 
+                        <input
+                          type="text"
+                          placeholder="e.g. 09171234567"
+                          value={newAddrPhone}
                           onChange={e => setNewAddrPhone(e.target.value)}
                           style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                         />
@@ -3426,18 +3464,18 @@ export default function ProfilePage() {
                     </div>
                     <div style={{ marginBottom: '0.8rem' }}>
                       <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '4px' }}>Complete Address</label>
-                      <input 
-                        type="text" 
+                      <input
+                        type="text"
                         required
-                        placeholder="House / Unit No., Street, Barangay, City, Province" 
-                        value={newAddrFull} 
+                        placeholder="House / Unit No., Street, Barangay, City, Province"
+                        value={newAddrFull}
                         onChange={e => setNewAddrFull(e.target.value)}
                         style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                       />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                      <input 
-                        type="checkbox" 
+                      <input
+                        type="checkbox"
                         id="newAddrDefault"
                         checked={newAddrIsDefault}
                         onChange={e => setNewAddrIsDefault(e.target.checked)}
@@ -3462,12 +3500,12 @@ export default function ProfilePage() {
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
                     {savedAddresses.map(addr => (
-                      <div 
+                      <div
                         key={addr.id}
-                        style={{ 
-                          border: addr.isDefault ? '2px solid #0284c7' : '1px solid #e2e8f0', 
-                          borderRadius: '12px', 
-                          padding: '1.25rem', 
+                        style={{
+                          border: addr.isDefault ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                          borderRadius: '12px',
+                          padding: '1.25rem',
                           background: addr.isDefault ? '#f0f9ff' : '#ffffff',
                           display: 'flex',
                           flexDirection: 'column',
@@ -3477,10 +3515,10 @@ export default function ProfilePage() {
                       >
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <span style={{ 
-                              fontSize: '0.75rem', 
-                              fontWeight: 700, 
-                              textTransform: 'uppercase', 
+                            <span style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
                               color: addr.isDefault ? '#0284c7' : '#64748b',
                               background: addr.isDefault ? '#e0f2fe' : '#f1f5f9',
                               padding: '2px 8px',
@@ -3521,12 +3559,12 @@ export default function ProfilePage() {
                                 console.error('Failed to delete address:', err);
                               }
                             }}
-                            style={{ 
-                              background: 'transparent', 
-                              border: 'none', 
-                              color: '#ef4444', 
-                              fontSize: '0.8rem', 
-                              fontWeight: 600, 
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#ef4444',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -4155,8 +4193,8 @@ export default function ProfilePage() {
                         c.status === 'Resolved'
                           ? { bg: '#dcfce7', color: '#166534' }
                           : c.status === 'In Review'
-                          ? { bg: '#e0f2fe', color: '#075985' }
-                          : { bg: '#fef3c7', color: '#92400e' };
+                            ? { bg: '#e0f2fe', color: '#075985' }
+                            : { bg: '#fef3c7', color: '#92400e' };
                       return (
                         <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', background: '#f8fafc' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '6px' }}>
@@ -4456,16 +4494,16 @@ export default function ProfilePage() {
                         const monthNum = idx + 1;
                         const isPaid = selectedInstallmentDetails.fin.paidMonths.includes(monthNum) || monthNum <= selectedInstallmentDetails.fin.paidMonthsCount;
                         const isNextDue = !isPaid && monthNum === selectedInstallmentDetails.fin.paidMonthsCount + 1;
-                        
+
                         const startDate = selectedInstallmentDetails.inst?.createdAt
                           ? new Date(selectedInstallmentDetails.inst.createdAt)
                           : selectedInstallmentDetails.ac?.createdAt
-                          ? new Date(selectedInstallmentDetails.ac.createdAt)
-                          : new Date();
+                            ? new Date(selectedInstallmentDetails.ac.createdAt)
+                            : new Date();
                         const dueDate = new Date(startDate);
                         dueDate.setMonth(dueDate.getMonth() + monthNum);
                         const dueDateStr = dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                        
+
                         // Remaining balance: Full in first month before payment, deducts only after payment is settled
                         const deductionCount = isPaid ? monthNum : Math.max(0, monthNum - 1);
                         const runningRemaining = Math.max(0, selectedInstallmentDetails.fin.totalFinancedWithInterest - deductionCount * selectedInstallmentDetails.fin.monthlyAmortization);
