@@ -9568,6 +9568,56 @@ export default function AdminDashboard() {
                             Save Reply
                           </button>
                         </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* OFFICIAL RECEIPT MODAL */}
+      <ReceiptModal
+        isOpen={isAdminReceiptOpen}
+        onClose={() => setIsAdminReceiptOpen(false)}
+        receipt={adminReceiptData}
+      />
+
+      {/* MODAL: ADD PRODUCT (WITH 3-4 IMAGES, HP, SEPARATED MODEL & DESCRIPTION, AUTO BRAND NEW) */}
+      {isAddProductModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setIsAddProductModalOpen(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '620px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '2rem',
+              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.8rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a', fontWeight: 800 }}>
+                <i className="fa-solid fa-plus-circle" style={{ color: '#0284c7', marginRight: '8px' }}></i> Add New Inventory Item
+              </h3>
               <button onClick={() => setIsAddProductModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#94a3b8' }}>&times;</button>
             </div>
 
