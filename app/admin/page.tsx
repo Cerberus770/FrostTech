@@ -8389,7 +8389,7 @@ export default function AdminDashboard() {
 
                 if (targetNorm) {
                   orders.forEach((o: any) => {
-                    if ((o.name || '').trim().toLowerCase() === targetNorm && matchesMonth(o.createdAt || o.date, customerReportMonth)) {
+                    if ((o.name || '').trim().toLowerCase().includes(targetNorm) && matchesMonth(o.createdAt || o.date, customerReportMonth)) {
                       customerRecords.push({
                         id: `ord-${o.id}`,
                         date: o.date || (o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'),
@@ -8403,7 +8403,7 @@ export default function AdminDashboard() {
                   });
 
                   invoices.forEach((inv: any) => {
-                    if ((inv.customerName || '').trim().toLowerCase() === targetNorm && matchesMonth(inv.createdAt, customerReportMonth)) {
+                    if ((inv.customerName || '').trim().toLowerCase().includes(targetNorm) && matchesMonth(inv.createdAt, customerReportMonth)) {
                       customerRecords.push({
                         id: `inv-${inv.id}`,
                         date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : '—',
@@ -8417,7 +8417,7 @@ export default function AdminDashboard() {
                   });
 
                   dispatch.forEach((d: any) => {
-                    if ((d.name || '').trim().toLowerCase() === targetNorm && matchesMonth(d.scheduledDate || d.createdAt, customerReportMonth)) {
+                    if ((d.name || '').trim().toLowerCase().includes(targetNorm) && matchesMonth(d.scheduledDate || d.createdAt, customerReportMonth)) {
                       const alreadyInvoiced = invoices.some((inv: any) => inv.dispatchId === d.id || (d.dispatchNo && inv.dispatchNo === d.dispatchNo));
                       if (!alreadyInvoiced) {
                         customerRecords.push({
@@ -8491,16 +8491,32 @@ export default function AdminDashboard() {
                         </p>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                        <select
-                          value={customerReportName}
-                          onChange={(e) => setCustomerReportName(e.target.value)}
-                          style={{ padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', minWidth: '200px' }}
-                        >
-                          <option value="">-- Select Customer --</option>
-                          {customerNames.map((name) => (
-                            <option key={name} value={name}>{name}</option>
-                          ))}
-                        </select>
+                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '10px', color: '#64748b', fontSize: '0.82rem', pointerEvents: 'none' }}></i>
+                          <input
+                            type="text"
+                            list="customer-statement-list"
+                            value={customerReportName}
+                            onChange={(e) => setCustomerReportName(e.target.value)}
+                            placeholder="Search customer name..."
+                            style={{ padding: '0.5rem 2rem 0.5rem 2rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', minWidth: '220px' }}
+                          />
+                          {customerReportName && (
+                            <button
+                              type="button"
+                              onClick={() => setCustomerReportName('')}
+                              title="Clear search"
+                              style={{ position: 'absolute', right: '8px', border: 'none', background: 'none', color: '#64748b', cursor: 'pointer', fontSize: '0.85rem' }}
+                            >
+                              <i className="fa-solid fa-xmark"></i>
+                            </button>
+                          )}
+                          <datalist id="customer-statement-list">
+                            {customerNames.map((name) => (
+                              <option key={name} value={name} />
+                            ))}
+                          </datalist>
+                        </div>
                         <input
                           type="month"
                           value={customerReportMonth}
