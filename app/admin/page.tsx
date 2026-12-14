@@ -226,6 +226,14 @@ export default function AdminDashboard() {
   const [newProductImages, setNewProductImages] = useState<string[]>([]);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
 
+  // Dynamic Brands State
+  const [brands, setBrands] = useState<{ id: string; name: string; displayName: string; logo?: string | null }[]>([]);
+  const [isBrandsModalOpen, setIsBrandsModalOpen] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [newBrandLogo, setNewBrandLogo] = useState('');
+  const [isUploadingBrandLogo, setIsUploadingBrandLogo] = useState(false);
+  const [isSavingBrand, setIsSavingBrand] = useState(false);
+
   // View Item Description Modal & Discount
   const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const [viewingImageIndex, setViewingImageIndex] = useState(0);
@@ -539,6 +547,7 @@ export default function AdminDashboard() {
 
         // Fetch initial datasets
         fetch('/api/inventory').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInventory(data); }).catch(console.error);
+        fetch('/api/brands').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setBrands(data); }).catch(console.error);
         fetch('/api/orders').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setOrders(data); }).catch(console.error);
         fetch('/api/installments').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallments(data); }).catch(console.error);
         fetch('/api/installment-proofs').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallmentProofs(data); }).catch(console.error);
@@ -4266,6 +4275,25 @@ export default function AdminDashboard() {
                     }}
                   >
                     <i className="fa-solid fa-file-pdf" style={{ color: '#ef4444' }}></i> Download Sales PDF
+                  </button>
+
+                  <button
+                    onClick={() => setIsBrandsModalOpen(true)}
+                    style={{
+                      padding: '0.65rem 1.1rem',
+                      background: '#ffffff',
+                      border: '1.5px solid #cbd5e1',
+                      borderRadius: '10px',
+                      color: '#052e80',
+                      fontWeight: 700,
+                      fontSize: '0.88rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <i className="fa-solid fa-tags" style={{ color: '#0284c7' }}></i> Manage Brands
                   </button>
 
                   <button
@@ -9292,6 +9320,7 @@ export default function AdminDashboard() {
                   <input
                     type="text"
                     name="brand"
+                    list="admin-brand-list"
                     required
                     placeholder={addItemType === 'AC' ? "e.g. Carrier, Panasonic, Daikin" : "e.g. Carrier Genuine, Copeland"}
                     style={{
@@ -9306,6 +9335,11 @@ export default function AdminDashboard() {
                       outline: 'none',
                     }}
                   />
+                  <datalist id="admin-brand-list">
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.name} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
@@ -9785,6 +9819,187 @@ export default function AdminDashboard() {
             <button onClick={() => setViewingItem(null)} className="btn btn-secondary" style={{ width: '100%' }}>
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: MANAGE BRANDS (DYNAMIC STOREFRONT & INVENTORY BRANDS) */}
+      {isBrandsModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setIsBrandsModalOpen(false); }}
+        >
+          <div style={{ background: '#ffffff', borderRadius: '18px', maxWidth: '560px', width: '100%', maxHeight: '88vh', overflowY: 'auto', padding: '1.75rem', boxShadow: '0 25px 60px rgba(0,0,0,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>Manage Storefront Brands</h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  Brands added here appear dynamically in Shop by Top Brands, Filters, and Add Product.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBrandsModalOpen(false)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', width: '32px', height: '32px', cursor: 'pointer', color: '#475569' }}
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            {/* Add New Brand Form */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newBrandName.trim()) return;
+                setIsSavingBrand(true);
+                try {
+                  const res = await fetch('/api/brands', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      name: newBrandName.trim(),
+                      displayName: newBrandName.trim().toUpperCase(),
+                      logo: newBrandLogo || null,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || 'Failed to add brand');
+                  setBrands((prev) => [...prev, data]);
+                  setNewBrandName('');
+                  setNewBrandLogo('');
+                  showAlert({ title: 'Brand Added', message: `"${data.name}" is now live on the storefront!`, type: 'success' });
+                } catch (err: any) {
+                  showAlert({ title: 'Error', message: err.message || 'Failed to add brand.', type: 'error' });
+                } finally {
+                  setIsSavingBrand(false);
+                }
+              }}
+              style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.75rem', alignItems: 'end' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>New Brand Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newBrandName}
+                    onChange={(e) => setNewBrandName(e.target.value)}
+                    placeholder="e.g. Daikin, Panasonic, LG"
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '0.9rem', fontWeight: 600 }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSavingBrand || isUploadingBrandLogo || !newBrandName.trim()}
+                  style={{
+                    padding: '0.65rem 1.1rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#052e80',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: '0.86rem',
+                    cursor: 'pointer',
+                    opacity: isSavingBrand || isUploadingBrandLogo ? 0.6 : 1,
+                  }}
+                >
+                  {isSavingBrand ? 'Saving...' : 'Add Brand'}
+                </button>
+              </div>
+
+              <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '0.45rem 0.85rem',
+                    borderRadius: '8px',
+                    border: '1px dashed #94a3b8',
+                    background: '#ffffff',
+                    color: '#334155',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <i className="fa-solid fa-image" style={{ color: '#0284c7' }}></i>
+                  {isUploadingBrandLogo ? 'Uploading logo...' : newBrandLogo ? 'Change Logo' : 'Upload Logo (Optional)'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    disabled={isUploadingBrandLogo}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsUploadingBrandLogo(true);
+                      try {
+                        const url = await compressAndUploadImage(file, 'products', 400);
+                        setNewBrandLogo(url);
+                      } catch (err: any) {
+                        showAlert({ title: 'Upload Failed', message: err.message || 'Could not upload logo.', type: 'error' });
+                      } finally {
+                        setIsUploadingBrandLogo(false);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
+                {newBrandLogo && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <img src={newBrandLogo} alt="Preview" style={{ height: '32px', borderRadius: '6px', border: '1px solid #cbd5e1', objectFit: 'contain', background: '#fff', padding: '2px' }} />
+                    <button type="button" onClick={() => setNewBrandLogo('')} style={{ border: 'none', background: 'none', color: '#ef4444', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>Remove</button>
+                  </div>
+                )}
+              </div>
+            </form>
+
+            {/* Existing Brands List */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
+              {brands.map((b) => (
+                <div key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', background: '#ffffff', position: 'relative' }}>
+                  {b.logo ? (
+                    <img src={b.logo} alt={b.name} style={{ height: '38px', maxWidth: '110px', objectFit: 'contain' }} />
+                  ) : (
+                    <div style={{ height: '38px', display: 'flex', alignItems: 'center', fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>{b.displayName || b.name}</div>
+                  )}
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569' }}>{b.name}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Delete Brand',
+                        message: `Remove "${b.name}" from Shop by Top Brands?`,
+                        type: 'warning',
+                        confirmText: 'Remove',
+                      });
+                      if (!ok) return;
+                      try {
+                        const res = await fetch(`/api/brands?id=${encodeURIComponent(b.id)}`, { method: 'DELETE' });
+                        if (!res.ok) throw new Error('Failed to delete brand');
+                        setBrands((prev) => prev.filter((item) => item.id !== b.id));
+                      } catch (err: any) {
+                        showAlert({ title: 'Error', message: err.message || 'Could not remove brand.', type: 'error' });
+                      }
+                    }}
+                    style={{ fontSize: '0.72rem', color: '#ef4444', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 600 }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

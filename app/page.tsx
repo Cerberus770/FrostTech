@@ -271,14 +271,25 @@ export default function HomePage() {
     }
   };
 
-  const topBrands = [
-    { name: 'Carrier', displayName: 'CARRIER', logo: '/brands/Carrier.jpg', alt: 'Carrier' },
-    { name: 'Chiq', displayName: 'CHiQ', logo: '/brands/CHiQ.svg', alt: 'CHiQ' },
-    { name: 'iFFALCON', displayName: 'iFFALCON', logo: '/brands/Iffalcon.png', alt: 'iFFALCON' },
-    { name: 'Midea', displayName: 'MIDEA', logo: '/brands/midea.jpg', alt: 'Midea' },
-    { name: 'Samsung', displayName: 'SAMSUNG', logo: '/brands/Samsung.jpg', alt: 'Samsung' },
-    { name: 'TCL', displayName: 'TCL', logo: '/brands/TCL.jpg', alt: 'TCL' },
-  ];
+  const [topBrands, setTopBrands] = useState<{ id?: string; name: string; displayName: string; logo?: string | null }[]>([
+    { name: 'Carrier', displayName: 'CARRIER', logo: '/brands/Carrier.jpg' },
+    { name: 'Chiq', displayName: 'CHiQ', logo: '/brands/CHiQ.svg' },
+    { name: 'iFFALCON', displayName: 'iFFALCON', logo: '/brands/Iffalcon.png' },
+    { name: 'Midea', displayName: 'MIDEA', logo: '/brands/midea.jpg' },
+    { name: 'Samsung', displayName: 'SAMSUNG', logo: '/brands/Samsung.jpg' },
+    { name: 'TCL', displayName: 'TCL', logo: '/brands/TCL.jpg' },
+  ]);
+
+  useEffect(() => {
+    fetch('/api/brands')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setTopBrands(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleBrandTileClick = (brandName: string) => {
     if (selectedBrands.some(b => b.toLowerCase() === brandName.toLowerCase())) {
@@ -445,7 +456,7 @@ export default function HomePage() {
     showToast('<i class="fa-solid fa-check-circle"></i> ' + name + ' added to cart!');
   };
 
-  const defaultBrands = ['Carrier', 'Chiq', 'iFFALCON', 'Midea', 'Samsung', 'TCL'];
+  const defaultBrands = topBrands.map((b) => b.name);
   const availableBrands = Array.from(
     new Set([
       ...defaultBrands,
@@ -912,18 +923,24 @@ export default function HomePage() {
             );
             return (
               <button
-                key={brand.name}
+                key={brand.id || brand.name}
                 type="button"
                 className={`brand-tile brand-tile-btn ${isSelected ? 'active' : ''}`}
                 onClick={() => handleBrandTileClick(brand.name)}
-                title={`Filter products by ${brand.displayName}`}
-                aria-label={`Filter products by ${brand.displayName}`}
+                title={`Filter products by ${brand.displayName || brand.name}`}
+                aria-label={`Filter products by ${brand.displayName || brand.name}`}
               >
-                <img
-                  src={brand.logo}
-                  alt={brand.alt}
-                  className="brand-tile-img"
-                />
+                {brand.logo ? (
+                  <img
+                    src={brand.logo}
+                    alt={brand.displayName || brand.name}
+                    className="brand-tile-img"
+                  />
+                ) : (
+                  <span style={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '0.04em', color: '#0f172a' }}>
+                    {brand.displayName || brand.name}
+                  </span>
+                )}
               </button>
             );
           })}

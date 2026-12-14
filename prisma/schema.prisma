@@ -389,3 +389,14 @@ model Favorite {
   @@index([userId])
   @@map("favorites")
 }
+
+// ===== Storefront Brands =====
+model Brand {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  displayName String
+  logo        String?
+  createdAt   DateTime @default(now())
+
+  @@map("brands")
+}
