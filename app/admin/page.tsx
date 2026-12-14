@@ -8130,17 +8130,21 @@ export default function AdminDashboard() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  {/* Calendar Date Range Picker */}
+                  {/* Calendar Date Range Picker (From -> To) */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', background: '#f1f5f9', padding: '5px 8px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
                     <i className="fa-regular fa-calendar" style={{ color: '#052e80', fontSize: '0.85rem', marginLeft: '4px' }}></i>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>From</span>
                     <input
                       type="date"
-                      aria-label="Start Date"
+                      aria-label="From Date"
+                      max={reportsEndDate || undefined}
                       value={reportsStartDate}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const nextEnd = reportsEndDate && val && val > reportsEndDate ? val : reportsEndDate;
                         setReportsStartDate(val);
-                        fetchReports('all', val, reportsEndDate);
+                        if (nextEnd !== reportsEndDate) setReportsEndDate(nextEnd);
+                        fetchReports('all', val, nextEnd);
                       }}
                       style={{
                         border: '1px solid #cbd5e1',
@@ -8152,15 +8156,18 @@ export default function AdminDashboard() {
                         background: '#ffffff',
                       }}
                     />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>to</span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>To</span>
                     <input
                       type="date"
-                      aria-label="End Date"
+                      aria-label="To Date"
+                      min={reportsStartDate || undefined}
                       value={reportsEndDate}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const nextStart = reportsStartDate && val && val < reportsStartDate ? val : reportsStartDate;
                         setReportsEndDate(val);
-                        fetchReports('all', reportsStartDate, val);
+                        if (nextStart !== reportsStartDate) setReportsStartDate(nextStart);
+                        fetchReports('all', nextStart, val);
                       }}
                       style={{
                         border: '1px solid #cbd5e1',
