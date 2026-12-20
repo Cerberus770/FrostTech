@@ -70,6 +70,50 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Sync any storefront Product that has no matching InventoryItem so Admin can always view/delete it
+    try {
+      const storefrontProducts = await prisma.product.findMany({ include: { variants: true } });
+      let syncedMissing = false;
+      for (const p of storefrontProducts) {
+        const pBrand = (p.brand || '').trim().toLowerCase();
+        const pName = (p.name || '').trim().toLowerCase();
+        const hasInv = items.some((i) => {
+          const iBrand = (i.brand || '').trim().toLowerCase();
+          const iModel = (i.model || '').trim().toLowerCase();
+          return iBrand === pBrand && (iModel === pName || iModel.includes(pName) || pName.includes(iModel));
+        });
+        if (!hasInv) {
+          const totalStock = p.variants?.length > 0 ? p.variants.reduce((sum, v) => sum + (v.stock || 0), 0) : 10;
+          const sku = `PRD-${p.id.slice(-6).toUpperCase()}`;
+          await prisma.inventoryItem.upsert({
+            where: { sku },
+            update: {},
+            create: {
+              sku,
+              brand: p.brand || 'Generic',
+              model: p.name || 'Product',
+              category: p.category || 'Split Type Inverter',
+              horsepower: p.horsepower || null,
+              description: p.description || null,
+              stock: totalStock,
+              price: p.price || 0,
+              image: p.image || '/hero-bg.png',
+              images: p.images && p.images.length > 0 ? p.images : p.image ? [p.image] : ['/hero-bg.png'],
+              status: totalStock > 5 ? 'In Stock' : totalStock > 0 ? 'Low Stock' : 'Out of Stock',
+            },
+          });
+          syncedMissing = true;
+        }
+      }
+      if (syncedMissing) {
+        items = await prisma.inventoryItem.findMany({
+          orderBy: { createdAt: 'desc' },
+        });
+      }
+    } catch (syncErr) {
+      console.error('Sync storefront products to inventory error:', syncErr);
+    }
+
     return NextResponse.json(items);
   } catch (error: any) {
     console.error('Inventory fetch error:', error);
@@ -341,6 +385,8 @@ export async function DELETE(request: NextRequest) {
       for (const p of matchingProds) {
         await prisma.productVariant.deleteMany({ where: { productId: p.id } });
         await prisma.favorite.deleteMany({ where: { productId: p.id } });
+        await prisma.review.deleteMany({ where: { productId: p.id } });
+        await prisma.cartItem.deleteMany({ where: { productId: p.id } });
         await prisma.product.delete({ where: { id: p.id } });
       }
     } catch (syncErr) {
