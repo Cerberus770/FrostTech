@@ -255,17 +255,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function findMatchingProducts(brand: string, model: string) {
-  const brandTrimmed = (brand || '').trim();
-  const brandNorm = brandTrimmed.toLowerCase();
+async function findMatchingProducts(brand: string, model: string, sku?: string | null) {
+  const brandNorm = (brand || '').trim().toLowerCase();
   const modelNorm = (model || '').trim().toLowerCase();
+  const skuSuffix = sku && sku.startsWith('PRD-') ? sku.slice(4).toUpperCase() : null;
   const candidates = await prisma.product.findMany({
-    where: { brand: { equals: brandTrimmed, mode: 'insensitive' } },
     include: { variants: true },
   });
   return candidates.filter((p) => {
+    if (skuSuffix && p.id.slice(-6).toUpperCase() === skuSuffix) return true;
+    const pBrand = (p.brand || '').trim().toLowerCase();
     const pName = (p.name || '').trim().toLowerCase();
-    const pFull = `${p.brand} ${p.name}`.trim().toLowerCase();
+    const pFull = `${pBrand} ${pName}`.trim();
+    if (pBrand !== brandNorm && pFull !== `${brandNorm} ${modelNorm}`.trim()) return false;
     return (
       pName === modelNorm ||
       pName.includes(modelNorm) ||
@@ -382,12 +384,12 @@ export async function DELETE(request: NextRequest) {
 
     // Also remove matching product(s) from storefront
     try {
-      const matchingProds = await findMatchingProducts(deleted.brand, deleted.model);
+      const matchingProds = await findMatchingProducts(deleted.brand, deleted.model, deleted.sku);
       for (const p of matchingProds) {
-        await prisma.productVariant.deleteMany({ where: { productId: p.id } });
-        await prisma.favorite.deleteMany({ where: { productId: p.id } });
-        await prisma.review.deleteMany({ where: { productId: p.id } });
-        await prisma.cartItem.deleteMany({ where: { productId: p.id } });
+        await prisma.productVariant.deleteMany({ where: { productId: p.id } }).catch(() => {});
+        await prisma.favorite.deleteMany({ where: { productId: p.id } }).catch(() => {});
+        await prisma.review.deleteMany({ where: { productId: p.id } }).catch(() => {});
+        await prisma.cartItem.deleteMany({ where: { productId: p.id } }).catch(() => {});
         await prisma.product.delete({ where: { id: p.id } });
       }
     } catch (syncErr) {
