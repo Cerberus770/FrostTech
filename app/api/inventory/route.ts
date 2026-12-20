@@ -256,10 +256,11 @@ export async function POST(request: NextRequest) {
 }
 
 async function findMatchingProducts(brand: string, model: string) {
-  const brandNorm = (brand || '').trim().toLowerCase();
+  const brandTrimmed = (brand || '').trim();
+  const brandNorm = brandTrimmed.toLowerCase();
   const modelNorm = (model || '').trim().toLowerCase();
   const candidates = await prisma.product.findMany({
-    where: { brand: { equals: brand, mode: 'insensitive' } },
+    where: { brand: { equals: brandTrimmed, mode: 'insensitive' } },
     include: { variants: true },
   });
   return candidates.filter((p) => {
