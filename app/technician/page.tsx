@@ -1520,6 +1520,9 @@ export default function TechnicianDashboard() {
                   <button onClick={() => setActiveTab('ci')} style={{ background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <i className="fa-solid fa-id-card-clip"></i> CI Inspections ({pendingCiCount})
                   </button>
+                  <button onClick={() => setActiveTab('complaints')} style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <i className="fa-solid fa-circle-exclamation"></i> Complaints ({assignedComplaints.filter((c) => c.status !== 'Resolved').length})
+                  </button>
                   <button onClick={() => { const el = document.getElementById('tech-earnings-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }} style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <i className="fa-solid fa-wallet"></i> My Earnings (₱{totalCompletedIncome.toLocaleString()})
                   </button>
@@ -1545,6 +1548,29 @@ export default function TechnicianDashboard() {
                     style={{ background: '#d97706', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
                   >
                     Open CI Queue &rarr;
+                  </button>
+                </div>
+              )}
+
+              {/* Complaints Action Callout */}
+              {assignedComplaints.filter((c) => c.status !== 'Resolved').length > 0 && (
+                <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderLeft: '4px solid #ea580c', borderRadius: '12px', padding: '1rem 1.25rem', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <i className="fa-solid fa-circle-exclamation" style={{ color: '#ea580c', fontSize: '1.2rem' }}></i>
+                    <div>
+                      <strong style={{ color: '#9a3412', fontSize: '0.92rem', display: 'block' }}>
+                        Assigned Complaints: {assignedComplaints.filter((c) => c.status !== 'Resolved').length} Customer Complaint(s) Scheduled for You
+                      </strong>
+                      <span style={{ color: '#7c2d12', fontSize: '0.82rem' }}>
+                        Review the complaint details, scheduled inspection date, and mark resolved after inspection.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab('assigned')}
+                    style={{ background: '#ea580c', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '8px', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+                  >
+                    View in Tasks &rarr;
                   </button>
                 </div>
               )}
@@ -2027,7 +2053,7 @@ export default function TechnicianDashboard() {
                     Assigned Tasks — Pick Up Items & Deliveries
                   </h2>
                   <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.2rem 0 0' }}>
-                    Store pick up orders, unit releases, and scheduled AC deliveries.
+                    Store pick up orders, unit releases, scheduled AC deliveries, and assigned customer complaints.
                   </p>
                 </div>
 
@@ -2184,6 +2210,75 @@ export default function TechnicianDashboard() {
                   </div>
                   {renderTechPagination(deliveryPage, filteredDeliveries.length, setDeliveryPage)}
                 </>
+              )}
+
+              {/* Assigned Complaints inside Tasks */}
+              {assignedComplaints.length > 0 && (
+                <div style={{ marginTop: '2rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '4px 10px', borderRadius: '999px' }}>
+                      <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '5px' }}></i>
+                      Complaints ({assignedComplaints.length})
+                    </span>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                      Assigned Customer Complaints
+                    </h3>
+                  </div>
+                  <div className="tech-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                    {assignedComplaints.map((c) => (
+                      <div key={`task-cmp-${c.id}`} style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #fde68a', borderLeft: '4px solid #f59e0b', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 800, background: '#fef3c7', color: '#b45309', padding: '2px 8px', borderRadius: '999px' }}>
+                              Complaints
+                            </span>
+                            <span style={{ fontWeight: 800, color: '#052e80' }}>{c.complaintNo}</span>
+                          </div>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', background: c.status === 'Resolved' ? '#dcfce7' : '#e0f2fe', color: c.status === 'Resolved' ? '#166534' : '#075985' }}>
+                            {c.status}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>
+                          Customer: <span style={{ color: '#0f172a' }}>{c.customerName}</span> • {c.category}
+                        </div>
+                        {c.scheduledDate && (
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0284c7' }}>
+                            <i className="fa-solid fa-calendar-day" style={{ marginRight: '5px' }}></i>
+                            Scheduled Inspection: {c.scheduledDate}
+                          </div>
+                        )}
+                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{c.subject}</div>
+                        <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                        {c.imageUrl && (
+                          <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
+                            <img src={c.imageUrl} alt={c.complaintNo} style={{ maxHeight: '140px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }} />
+                          </a>
+                        )}
+                        {c.status !== 'Resolved' && (
+                          <div style={{ marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch('/api/complaints', {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: c.id, status: 'Resolved' }),
+                                });
+                                if (res.ok) {
+                                  const updated = await res.json();
+                                  setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                }
+                              }}
+                              style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+                            >
+                              Mark Resolved
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -3678,6 +3773,31 @@ export default function TechnicianDashboard() {
           {pendingCiCount > 0 && (
             <span style={{ position: 'absolute', top: '6px', right: '28%', background: '#d97706', color: '#ffffff', fontSize: '0.65rem', padding: '1px 5px', borderRadius: '999px', fontWeight: 700 }}>
               {pendingCiCount}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab('complaints')}
+          style={{
+            flex: 1,
+            height: '100%',
+            background: 'transparent',
+            border: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '3px',
+            color: activeTab === 'complaints' ? '#052e80' : '#64748b',
+            cursor: 'pointer',
+            position: 'relative',
+          }}
+        >
+          <i className="fa-solid fa-circle-exclamation" style={{ fontSize: '1.15rem', color: activeTab === 'complaints' ? '#f59e0b' : undefined }}></i>
+          <span style={{ fontSize: '0.72rem', fontWeight: activeTab === 'complaints' ? 700 : 500 }}>Complaints</span>
+          {assignedComplaints.filter((c) => c.status !== 'Resolved').length > 0 && (
+            <span style={{ position: 'absolute', top: '6px', right: '24%', background: '#ea580c', color: '#ffffff', fontSize: '0.65rem', padding: '1px 5px', borderRadius: '999px', fontWeight: 700 }}>
+              {assignedComplaints.filter((c) => c.status !== 'Resolved').length}
             </span>
           )}
         </button>
