@@ -31,7 +31,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify the token's audience matches our client ID
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const cleanEnv = (v?: string) => v?.trim().replace(/^["']|["']$/g, '').trim();
+    const clientId =
+      cleanEnv(process.env.GOOGLE_CLIENT_ID) ||
+      cleanEnv(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) ||
+      '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
     if (payload.aud !== clientId) {
       return NextResponse.json({ error: 'Token audience mismatch' }, { status: 401 });
     }
