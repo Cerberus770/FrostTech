@@ -9569,6 +9569,28 @@ export default function AdminDashboard() {
                                 alt={`Complaint ${c.complaintNo}`}
                                 style={{ maxHeight: '160px', borderRadius: '10px', border: '1px solid #cbd5e1', objectFit: 'cover' }}
                               />
+                            </a>
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                          <input
+                            type="text"
+                            placeholder="Write an admin response to the customer..."
+                            value={replyVal}
+                            onChange={(e) => setComplaintReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                            style={{ flex: '1 1 260px', padding: '0.5rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
+                          />
+                          <select
+                            value={c.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              const res = await fetch('/api/complaints', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: c.id, status: nextStatus, adminReply: replyVal }),
+                              });
+                              if (res.ok) {
                                 const updated = await res.json();
                                 setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
                               }
