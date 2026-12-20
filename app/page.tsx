@@ -265,6 +265,12 @@ export default function HomePage() {
         setToastMessage(wasFav ? 'Removed from Favorites' : 'Added to Favorites — view anytime in My Profile!');
         setToastVisible(true);
         setTimeout(() => setToastVisible(false), 2600);
+      } else {
+        setFavoriteIds((prev) => (wasFav ? [...prev, productId] : prev.filter((id) => id !== productId)));
+        const err = await res.json().catch(() => ({}));
+        setToastMessage(err.error || 'Could not update Favorites. Please sign in again.');
+        setToastVisible(true);
+        setTimeout(() => setToastVisible(false), 2600);
       }
     } catch {
       setFavoriteIds((prev) => (wasFav ? [...prev, productId] : prev.filter((id) => id !== productId)));

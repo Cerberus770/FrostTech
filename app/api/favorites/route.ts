@@ -2,11 +2,35 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 
+let favoritesSchemaEnsured = false;
+
+async function ensureFavoritesSchema() {
+  if (favoritesSchemaEnsured) return;
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "favorites" (
+        "id" TEXT PRIMARY KEY,
+        "userId" TEXT NOT NULL,
+        "productId" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "favorites_userId_productId_key" ON "favorites"("userId", "productId");
+    `);
+    favoritesSchemaEnsured = true;
+  } catch (err) {
+    console.error('ensureFavoritesSchema error:', err);
+  }
+}
+
 // GET /api/favorites - Get logged-in user's favorited products (even if out of stock) + similar in-stock suggestions
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireAuth(request);
     if (auth.error) return auth.error;
+
+    await ensureFavoritesSchema();
 
     const favorites = await prisma.favorite.findMany({
       where: { userId: auth.user.id },
@@ -77,6 +101,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth(request);
     if (auth.error) return auth.error;
+
+    await ensureFavoritesSchema();
 
     const body = await request.json();
     const productId = String(body.productId || '').trim();
