@@ -311,7 +311,7 @@ export default function ProfilePage() {
       }
     }
 
-    let cancelled = false;
+    const cancelled = false;
     fetch('/api/brands')
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
