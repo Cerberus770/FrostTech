@@ -3,11 +3,44 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { recordAuditLog, getClientIp } from '@/lib/audit';
 
+let complaintsSchemaEnsured = false;
+
+async function ensureComplaintsSchema() {
+  if (complaintsSchemaEnsured) return;
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "complaints" (
+        "id" TEXT PRIMARY KEY,
+        "complaintNo" TEXT NOT NULL UNIQUE,
+        "userId" TEXT NOT NULL,
+        "customerName" TEXT NOT NULL,
+        "customerEmail" TEXT,
+        "category" TEXT NOT NULL,
+        "subject" TEXT NOT NULL,
+        "referenceNo" TEXT,
+        "message" TEXT NOT NULL,
+        "imageUrl" TEXT,
+        "status" TEXT NOT NULL DEFAULT 'Pending',
+        "adminReply" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "complaints_userId_idx" ON "complaints"("userId");`);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "complaints_createdAt_idx" ON "complaints"("createdAt" DESC);`);
+    complaintsSchemaEnsured = true;
+  } catch (err) {
+    console.error('ensureComplaintsSchema error:', err);
+  }
+}
+
 // GET /api/complaints - Customer sees own complaints; Admin sees all
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireAuth(request);
     if (auth.error) return auth.error;
+
+    await ensureComplaintsSchema();
 
     const where = auth.user.role === 'ADMIN' ? {} : { userId: auth.user.id };
 
@@ -28,6 +61,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth(request);
     if (auth.error) return auth.error;
+
+    await ensureComplaintsSchema();
 
     const body = await request.json();
     const category = String(body.category || 'Service').trim();
@@ -84,6 +119,8 @@ export async function PATCH(request: NextRequest) {
   try {
     const auth = await requireAuth(request, ['ADMIN']);
     if (auth.error) return auth.error;
+
+    await ensureComplaintsSchema();
 
     const body = await request.json();
     const { id, status, adminReply } = body;
