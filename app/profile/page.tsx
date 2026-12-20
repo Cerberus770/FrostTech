@@ -319,7 +319,7 @@ export default function ProfilePage() {
           setDynamicBrands(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/service-prices')
       .then((r) => (r.ok ? r.json() : []))
@@ -4225,6 +4225,22 @@ export default function ProfilePage() {
                           <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '6px' }}>
                             Submitted {new Date(c.createdAt).toLocaleString()}
                           </div>
+                          {(c.assignedTechName || c.scheduledDate) && (
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+                              {c.assignedTechName && (
+                                <span style={{ fontSize: '0.76rem', fontWeight: 700, background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', padding: '3px 10px', borderRadius: '999px' }}>
+                                  <i className="fa-solid fa-user-gear" style={{ marginRight: '5px' }}></i>
+                                  Assigned Technician: {c.assignedTechName}
+                                </span>
+                              )}
+                              {c.scheduledDate && (
+                                <span style={{ fontSize: '0.76rem', fontWeight: 700, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '3px 10px', borderRadius: '999px' }}>
+                                  <i className="fa-solid fa-calendar-day" style={{ marginRight: '5px' }}></i>
+                                  Inspection Date: {c.scheduledDate}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {c.adminReply && (
                             <div style={{ marginTop: '0.75rem', padding: '0.75rem', borderRadius: '8px', background: '#ffffff', border: '1px solid #bae6fd' }}>
                               <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0284c7', marginBottom: '3px' }}>

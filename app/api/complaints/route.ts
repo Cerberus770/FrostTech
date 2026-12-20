@@ -22,10 +22,16 @@ async function ensureComplaintsSchema() {
         "imageUrl" TEXT,
         "status" TEXT NOT NULL DEFAULT 'Pending',
         "adminReply" TEXT,
+        "assignedTechId" TEXT,
+        "assignedTechName" TEXT,
+        "scheduledDate" TEXT,
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
         "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "complaints" ADD COLUMN IF NOT EXISTS "assignedTechId" TEXT;`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "complaints" ADD COLUMN IF NOT EXISTS "assignedTechName" TEXT;`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "complaints" ADD COLUMN IF NOT EXISTS "scheduledDate" TEXT;`);
     await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "complaints_userId_idx" ON "complaints"("userId");`);
     await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "complaints_createdAt_idx" ON "complaints"("createdAt" DESC);`);
     complaintsSchemaEnsured = true;
@@ -42,7 +48,18 @@ export async function GET(request: NextRequest) {
 
     await ensureComplaintsSchema();
 
-    const where = auth.user.role === 'ADMIN' ? {} : { userId: auth.user.id };
+    const fullName = `${auth.user.firstName} ${auth.user.lastName}`.trim();
+    const where: any =
+      auth.user.role === 'ADMIN'
+        ? {}
+        : auth.user.role === 'TECHNICIAN'
+          ? {
+              OR: [
+                { assignedTechId: auth.user.id },
+                ...(fullName ? [{ assignedTechName: { equals: fullName, mode: 'insensitive' } }] : []),
+              ],
+            }
+          : { userId: auth.user.id };
 
     const complaints = await prisma.complaint.findMany({
       where,
@@ -114,16 +131,16 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH /api/complaints - Admin updates status / reply
+// PATCH /api/complaints - Admin/Technician updates status, reply, technician assignment, or schedule
 export async function PATCH(request: NextRequest) {
   try {
-    const auth = await requireAuth(request, ['ADMIN']);
+    const auth = await requireAuth(request, ['ADMIN', 'TECHNICIAN']);
     if (auth.error) return auth.error;
 
     await ensureComplaintsSchema();
 
     const body = await request.json();
-    const { id, status, adminReply } = body;
+    const { id, status, adminReply, assignedTechId, assignedTechName, scheduledDate } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Complaint ID is required.' }, { status: 400 });
@@ -131,12 +148,21 @@ export async function PATCH(request: NextRequest) {
 
     const updateData: Record<string, unknown> = {};
     if (status) updateData.status = String(status).trim();
-    if (adminReply !== undefined) updateData.adminReply = String(adminReply).trim();
+    if (auth.user.role === 'ADMIN') {
+      if (adminReply !== undefined) updateData.adminReply = String(adminReply).trim();
+      if (assignedTechId !== undefined) updateData.assignedTechId = assignedTechId ? String(assignedTechId).trim() : null;
+      if (assignedTechName !== undefined) updateData.assignedTechName = assignedTechName ? String(assignedTechName).trim() : null;
+      if (scheduledDate !== undefined) updateData.scheduledDate = scheduledDate ? String(scheduledDate).trim() : null;
+    }
 
     const updated = await prisma.complaint.update({
       where: { id },
       data: updateData,
     });
+
+    const detailParts = [`Updated complaint ${updated.complaintNo} status to "${updated.status}"`];
+    if (assignedTechName) detailParts.push(`assigned to ${assignedTechName}`);
+    if (scheduledDate) detailParts.push(`scheduled for ${scheduledDate}`);
 
     await recordAuditLog({
       actorId: auth.user.id,
@@ -146,7 +172,7 @@ export async function PATCH(request: NextRequest) {
       action: 'UPDATE',
       entity: 'Complaint',
       entityId: updated.id,
-      details: `Updated complaint ${updated.complaintNo} status to "${updated.status}".`,
+      details: `${detailParts.join(', ')}.`,
       ipAddress: getClientIp(request),
     });
 

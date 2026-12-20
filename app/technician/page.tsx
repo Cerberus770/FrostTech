@@ -136,12 +136,13 @@ export default function TechnicianDashboard() {
   const router = useRouter();
 
   // Navigation tab: 'dashboard' | 'assigned' | 'services' | 'ci' | 'earnings'
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'assigned' | 'services' | 'ci' | 'earnings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'assigned' | 'services' | 'ci' | 'complaints' | 'earnings'>('dashboard');
 
   // Technician Data
   const [tasks, setTasks] = useState<DispatchItem[]>([]);
   const [maintenanceTasks, setMaintenanceTasks] = useState<MaintenanceItem[]>([]);
   const [ciInstallments, setCiInstallments] = useState<InstallmentItem[]>([]);
+  const [assignedComplaints, setAssignedComplaints] = useState<any[]>([]);
   const [techName, setTechName] = useState('');
   const [techRank, setTechRank] = useState('Senior Tech');
   const [isCiOfficerTech, setIsCiOfficerTech] = useState(false);
@@ -281,6 +282,13 @@ export default function TechnicianDashboard() {
         }
       })
       .catch(() => {});
+
+    fetch('/api/complaints')
+      .then(r => (r.ok ? r.json() : []))
+      .then(data => {
+        if (Array.isArray(data)) setAssignedComplaints(data);
+      })
+      .catch(console.error);
 
     fetch('/api/dispatch')
       .then(r => r.json())
@@ -1424,6 +1432,37 @@ export default function TechnicianDashboard() {
                   {activeCiItems.length}
                 </span>
               ))}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('complaints')}
+              title="Assigned Complaints"
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: isTechSidebarCollapsed ? 'center' : 'space-between',
+                padding: isTechSidebarCollapsed ? '0.75rem' : '0.75rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeTab === 'complaints' ? '#d8e9fd' : 'transparent',
+                color: activeTab === 'complaints' ? '#052e80' : '#475569',
+                fontWeight: activeTab === 'complaints' ? 700 : 500,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+                borderLeft: activeTab === 'complaints' ? '4px solid #052e80' : '4px solid transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <i className="fa-solid fa-circle-exclamation" style={{ width: '18px', color: activeTab === 'complaints' ? '#f59e0b' : '#94a3b8' }}></i>
+                {!isTechSidebarCollapsed && <span>Complaints</span>}
+              </div>
+              {!isTechSidebarCollapsed && (
+                <span style={{ fontSize: '0.75rem', background: assignedComplaints.length > 0 ? '#f59e0b' : '#e2e8f0', color: assignedComplaints.length > 0 ? '#ffffff' : '#64748b', padding: '2px 7px', borderRadius: '999px', fontWeight: 700 }}>
+                  {assignedComplaints.length}
+                </span>
+              )}
             </button>
 
             {/* Bottom Shift Info Card */}
@@ -2680,6 +2719,79 @@ export default function TechnicianDashboard() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ======================================================== */}
+          {/* TAB 4B: ASSIGNED CUSTOMER COMPLAINTS                     */}
+          {/* ======================================================== */}
+          {activeTab === 'complaints' && (
+            <div>
+              <div style={{ marginBottom: '1.5rem' }}>
+                <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <i className="fa-solid fa-circle-exclamation" style={{ color: '#f59e0b' }}></i>
+                  Assigned Customer Complaints
+                </h2>
+                <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.2rem 0 0' }}>
+                  Customer complaints scheduled for your on-site inspection.
+                </p>
+              </div>
+
+              {assignedComplaints.length === 0 ? (
+                <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                  No complaints assigned to you yet.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' }}>
+                  {assignedComplaints.map((c) => (
+                    <div key={c.id} style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 800, color: '#052e80' }}>{c.complaintNo}</span>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', background: c.status === 'Resolved' ? '#dcfce7' : '#fef3c7', color: c.status === 'Resolved' ? '#166534' : '#92400e' }}>
+                          {c.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569' }}>
+                        Customer: <span style={{ color: '#0f172a' }}>{c.customerName}</span> • {c.category}
+                      </div>
+                      {c.scheduledDate && (
+                        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0284c7' }}>
+                          <i className="fa-solid fa-calendar-day" style={{ marginRight: '5px' }}></i>
+                          Scheduled Inspection: {c.scheduledDate}
+                        </div>
+                      )}
+                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{c.subject}</div>
+                      <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                      {c.imageUrl && (
+                        <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
+                          <img src={c.imageUrl} alt={c.complaintNo} style={{ maxHeight: '150px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }} />
+                        </a>
+                      )}
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                        {c.status !== 'Resolved' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch('/api/complaints', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: c.id, status: 'Resolved' }),
+                              });
+                              if (res.ok) {
+                                const updated = await res.json();
+                                setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                              }
+                            }}
+                            style={{ flex: 1, padding: '0.5rem 0.85rem', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+                          >
+                            <i className="fa-solid fa-check" style={{ marginRight: '5px' }}></i> Mark Resolved
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

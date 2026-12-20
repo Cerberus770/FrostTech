@@ -368,9 +368,12 @@ model Complaint {
   referenceNo   String?
   message       String
   imageUrl      String?
-  status        String   @default("Pending")
-  adminReply    String?
-  createdAt     DateTime @default(now())
+  status           String   @default("Pending")
+  adminReply       String?
+  assignedTechId   String?
+  assignedTechName String?
+  scheduledDate    String?
+  createdAt        DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([userId])
