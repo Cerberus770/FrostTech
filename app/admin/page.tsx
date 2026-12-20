@@ -216,6 +216,8 @@ export default function AdminDashboard() {
   const [complaintReplyDrafts, setComplaintReplyDrafts] = useState<Record<string, string>>({});
   const [complaintTechDrafts, setComplaintTechDrafts] = useState<Record<string, string>>({});
   const [complaintDateDrafts, setComplaintDateDrafts] = useState<Record<string, string>>({});
+  const [complaintEditingReply, setComplaintEditingReply] = useState<Record<string, boolean>>({});
+  const [complaintSavingId, setComplaintSavingId] = useState<string | null>(null);
 
   // Inventory Filters
   const [invFilterType, setInvFilterType] = useState<'All' | 'AC' | 'Parts'>('All');
@@ -9573,111 +9575,189 @@ export default function AdminDashboard() {
                           </div>
                         )}
 
-                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
-                          <input
-                            type="text"
-                            placeholder="Write an admin response to the customer..."
-                            value={replyVal}
-                            onChange={(e) => setComplaintReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                            style={{ flex: '1 1 260px', padding: '0.5rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
-                          />
-                          <select
-                            value={c.status}
-                            onChange={async (e) => {
-                              const nextStatus = e.target.value;
-                              const res = await fetch('/api/complaints', {
-                                method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ id: c.id, status: nextStatus, adminReply: replyVal }),
-                              });
-                              if (res.ok) {
-                                const updated = await res.json();
-                                setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
-                              }
-                            }}
-                            style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', color: '#0f172a', background: '#ffffff' }}
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="In Review">In Review</option>
-                            <option value="Resolved">Resolved</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const res = await fetch('/api/complaints', {
-                                method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ id: c.id, status: c.status, adminReply: replyVal }),
-                              });
-                              if (res.ok) {
-                                const updated = await res.json();
-                                setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
-                                showAlert({ title: 'Saved', message: `Response saved for ${c.complaintNo}.`, type: 'success' });
-                              }
-                            }}
-                            style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
-                          >
-                            Save Reply
-                          </button>
-                        </div>
+                        {(!c.adminReply || complaintEditingReply[c.id]) ? (
+                          <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', marginBottom: '0.45rem' }}>
+                              Step 1: Send Reply to Customer (unlocks Technician Assignment &amp; Scheduling)
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              <input
+                                type="text"
+                                placeholder="Write an admin response to the customer..."
+                                value={replyVal}
+                                onChange={(e) => setComplaintReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                style={{ flex: '1 1 260px', padding: '0.5rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
+                              />
+                              <select
+                                value={c.status}
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value;
+                                  const res = await fetch('/api/complaints', {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ id: c.id, status: nextStatus, adminReply: replyVal }),
+                                  });
+                                  if (res.ok) {
+                                    const updated = await res.json();
+                                    setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                  } else {
+                                    const err = await res.json().catch(() => ({}));
+                                    showAlert({ title: 'Update Failed', message: err.error || 'Could not update status.', type: 'error' });
+                                  }
+                                }}
+                                style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', color: '#0f172a', background: '#ffffff' }}
+                              >
+                                <option value="Pending">Pending</option>
+                                <option value="In Review">In Review</option>
+                                <option value="Resolved">Resolved</option>
+                              </select>
+                              <button
+                                type="button"
+                                disabled={complaintSavingId === c.id}
+                                onClick={async () => {
+                                  if (!replyVal.trim()) {
+                                    showAlert({ title: 'Reply Required', message: 'Please type a reply message before proceeding to technician assignment.', type: 'warning' });
+                                    return;
+                                  }
+                                  setComplaintSavingId(c.id);
+                                  try {
+                                    const res = await fetch('/api/complaints', {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        id: c.id,
+                                        status: c.status === 'Pending' ? 'In Review' : c.status,
+                                        adminReply: replyVal.trim(),
+                                      }),
+                                    });
+                                    if (res.ok) {
+                                      const updated = await res.json();
+                                      setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                      setComplaintEditingReply((prev) => ({ ...prev, [c.id]: false }));
+                                      showAlert({ title: 'Reply Sent', message: 'Now assign a technician and schedule an inspection date.', type: 'success' });
+                                    } else {
+                                      const err = await res.json().catch(() => ({}));
+                                      showAlert({ title: 'Save Failed', message: err.error || 'Could not save reply.', type: 'error' });
+                                    }
+                                  } finally {
+                                    setComplaintSavingId(null);
+                                  }
+                                }}
+                                style={{ padding: '0.5rem 0.95rem', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+                              >
+                                {complaintSavingId === c.id ? 'Sending...' : 'Send Reply & Assign Tech'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.6rem 0.85rem', marginBottom: '0.75rem' }}>
+                              <div style={{ fontSize: '0.84rem', color: '#334155' }}>
+                                <strong style={{ color: '#0284c7', marginRight: '6px' }}>Admin Reply:</strong>
+                                {c.adminReply}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <select
+                                  value={c.status}
+                                  onChange={async (e) => {
+                                    const nextStatus = e.target.value;
+                                    const res = await fetch('/api/complaints', {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ id: c.id, status: nextStatus }),
+                                    });
+                                    if (res.ok) {
+                                      const updated = await res.json();
+                                      setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                    } else {
+                                      const err = await res.json().catch(() => ({}));
+                                      showAlert({ title: 'Update Failed', message: err.error || 'Could not update status.', type: 'error' });
+                                    }
+                                  }}
+                                  style={{ padding: '0.35rem 0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', color: '#0f172a', background: '#ffffff' }}
+                                >
+                                  <option value="Pending">Pending</option>
+                                  <option value="In Review">In Review</option>
+                                  <option value="Resolved">Resolved</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => setComplaintEditingReply((prev) => ({ ...prev, [c.id]: true }))}
+                                  style={{ padding: '0.35rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}
+                                >
+                                  Edit Reply
+                                </button>
+                              </div>
+                            </div>
 
-                        {/* Assign Technician & Schedule Inspection Date */}
-                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.65rem', paddingTop: '0.65rem', borderTop: '1px dashed #e2e8f0' }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                            <i className="fa-solid fa-user-gear" style={{ marginRight: '5px', color: '#0284c7' }}></i>
-                            Inspection Dispatch:
-                          </span>
-                          <select
-                            value={complaintTechDrafts[c.id] ?? c.assignedTechId ?? ''}
-                            onChange={(e) => setComplaintTechDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                            style={{ padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff', minWidth: '180px' }}
-                          >
-                            <option value="">-- Select Technician --</option>
-                            {technicians.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.firstName} {t.lastName}{t.techRank ? ` (${t.techRank})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="date"
-                            value={complaintDateDrafts[c.id] ?? c.scheduledDate ?? ''}
-                            onChange={(e) => setComplaintDateDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                            style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff' }}
-                          />
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const techId = complaintTechDrafts[c.id] ?? c.assignedTechId ?? '';
-                              const schedDate = complaintDateDrafts[c.id] ?? c.scheduledDate ?? '';
-                              const techObj = technicians.find((t) => t.id === techId);
-                              const techName = techObj ? `${techObj.firstName} ${techObj.lastName}`.trim() : '';
-                              if (!techId && !schedDate) {
-                                showAlert({ title: 'Select Details', message: 'Please choose a technician and/or inspection date.', type: 'warning' });
-                                return;
-                              }
-                              const res = await fetch('/api/complaints', {
-                                method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  id: c.id,
-                                  assignedTechId: techId || null,
-                                  assignedTechName: techName || null,
-                                  scheduledDate: schedDate || null,
-                                  status: c.status === 'Pending' ? 'In Review' : c.status,
-                                }),
-                              });
-                              if (res.ok) {
-                                const updated = await res.json();
-                                setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
-                                showAlert({ title: 'Technician Assigned', message: `${techName || 'Technician'} scheduled for ${schedDate || 'inspection'}.`, type: 'success' });
-                              }
-                            }}
-                            style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.83rem', cursor: 'pointer' }}
-                          >
-                            Assign &amp; Schedule
-                          </button>
-                        </div>
+                            {/* Step 2: Assign Technician & Schedule Inspection Date */}
+                            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '0.7rem 0.85rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0369a1' }}>
+                                <i className="fa-solid fa-user-gear" style={{ marginRight: '6px' }}></i>
+                                Step 2 — Assign Tech &amp; Schedule:
+                              </span>
+                              <select
+                                value={complaintTechDrafts[c.id] ?? c.assignedTechId ?? ''}
+                                onChange={(e) => setComplaintTechDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                style={{ padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff', minWidth: '190px' }}
+                              >
+                                <option value="">-- Select Technician --</option>
+                                {technicians.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.firstName} {t.lastName}{t.techRank ? ` (${t.techRank})` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="date"
+                                value={complaintDateDrafts[c.id] ?? c.scheduledDate ?? ''}
+                                onChange={(e) => setComplaintDateDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff' }}
+                              />
+                              <button
+                                type="button"
+                                disabled={complaintSavingId === c.id}
+                                onClick={async () => {
+                                  const techId = complaintTechDrafts[c.id] ?? c.assignedTechId ?? '';
+                                  const schedDate = complaintDateDrafts[c.id] ?? c.scheduledDate ?? '';
+                                  const techObj = technicians.find((t) => t.id === techId);
+                                  const techName = techObj ? `${techObj.firstName} ${techObj.lastName}`.trim() : '';
+                                  if (!techId && !schedDate) {
+                                    showAlert({ title: 'Select Details', message: 'Please choose a technician and/or inspection date.', type: 'warning' });
+                                    return;
+                                  }
+                                  setComplaintSavingId(c.id);
+                                  try {
+                                    const res = await fetch('/api/complaints', {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        id: c.id,
+                                        assignedTechId: techId || null,
+                                        assignedTechName: techName || null,
+                                        scheduledDate: schedDate || null,
+                                        status: c.status === 'Pending' ? 'In Review' : c.status,
+                                      }),
+                                    });
+                                    if (res.ok) {
+                                      const updated = await res.json();
+                                      setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                      showAlert({ title: 'Technician Assigned', message: `${techName || 'Technician'} scheduled for ${schedDate || 'inspection'}.`, type: 'success' });
+                                    } else {
+                                      const err = await res.json().catch(() => ({}));
+                                      showAlert({ title: 'Assignment Failed', message: err.error || 'Could not assign technician.', type: 'error' });
+                                    }
+                                  } finally {
+                                    setComplaintSavingId(null);
+                                  }
+                                }}
+                                style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.83rem', cursor: 'pointer' }}
+                              >
+                                {complaintSavingId === c.id ? 'Saving...' : 'Assign & Schedule'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

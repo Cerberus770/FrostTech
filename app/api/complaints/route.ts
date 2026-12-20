@@ -49,22 +49,24 @@ export async function GET(request: NextRequest) {
     await ensureComplaintsSchema();
 
     const fullName = `${auth.user.firstName} ${auth.user.lastName}`.trim();
-    const where: any =
+    const complaints =
       auth.user.role === 'ADMIN'
-        ? {}
+        ? await prisma.$queryRaw<any[]>`
+            SELECT * FROM "complaints"
+            ORDER BY "createdAt" DESC
+          `
         : auth.user.role === 'TECHNICIAN'
-          ? {
-              OR: [
-                { assignedTechId: auth.user.id },
-                ...(fullName ? [{ assignedTechName: { equals: fullName, mode: 'insensitive' } }] : []),
-              ],
-            }
-          : { userId: auth.user.id };
-
-    const complaints = await prisma.complaint.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
+          ? await prisma.$queryRaw<any[]>`
+              SELECT * FROM "complaints"
+              WHERE "assignedTechId" = ${auth.user.id}
+                 OR (${fullName} <> '' AND LOWER(COALESCE("assignedTechName", '')) = LOWER(${fullName}))
+              ORDER BY "createdAt" DESC
+            `
+          : await prisma.$queryRaw<any[]>`
+              SELECT * FROM "complaints"
+              WHERE "userId" = ${auth.user.id}
+              ORDER BY "createdAt" DESC
+            `;
 
     return NextResponse.json(complaints);
   } catch (error) {
@@ -146,19 +148,45 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Complaint ID is required.' }, { status: 400 });
     }
 
-    const updateData: Record<string, unknown> = {};
-    if (status) updateData.status = String(status).trim();
-    if (auth.user.role === 'ADMIN') {
-      if (adminReply !== undefined) updateData.adminReply = String(adminReply).trim();
-      if (assignedTechId !== undefined) updateData.assignedTechId = assignedTechId ? String(assignedTechId).trim() : null;
-      if (assignedTechName !== undefined) updateData.assignedTechName = assignedTechName ? String(assignedTechName).trim() : null;
-      if (scheduledDate !== undefined) updateData.scheduledDate = scheduledDate ? String(scheduledDate).trim() : null;
+    const existingRows = await prisma.$queryRaw<any[]>`
+      SELECT * FROM "complaints" WHERE "id" = ${String(id)} LIMIT 1
+    `;
+    const existing = existingRows[0];
+    if (!existing) {
+      return NextResponse.json({ error: 'Complaint not found.' }, { status: 404 });
     }
 
-    const updated = await prisma.complaint.update({
-      where: { id },
-      data: updateData,
-    });
+    const nextStatus = status ? String(status).trim() : existing.status;
+    const nextAdminReply =
+      auth.user.role === 'ADMIN' && adminReply !== undefined
+        ? String(adminReply).trim()
+        : existing.adminReply;
+    const nextTechId =
+      auth.user.role === 'ADMIN' && assignedTechId !== undefined
+        ? (assignedTechId ? String(assignedTechId).trim() : null)
+        : existing.assignedTechId;
+    const nextTechName =
+      auth.user.role === 'ADMIN' && assignedTechName !== undefined
+        ? (assignedTechName ? String(assignedTechName).trim() : null)
+        : existing.assignedTechName;
+    const nextScheduledDate =
+      auth.user.role === 'ADMIN' && scheduledDate !== undefined
+        ? (scheduledDate ? String(scheduledDate).trim() : null)
+        : existing.scheduledDate;
+
+    const updatedRows = await prisma.$queryRaw<any[]>`
+      UPDATE "complaints"
+      SET
+        "status" = ${nextStatus},
+        "adminReply" = ${nextAdminReply},
+        "assignedTechId" = ${nextTechId},
+        "assignedTechName" = ${nextTechName},
+        "scheduledDate" = ${nextScheduledDate},
+        "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${String(id)}
+      RETURNING *
+    `;
+    const updated = updatedRows[0];
 
     const detailParts = [`Updated complaint ${updated.complaintNo} status to "${updated.status}"`];
     if (assignedTechName) detailParts.push(`assigned to ${assignedTechName}`);
