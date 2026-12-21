@@ -2,100 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
 import { requireAuth } from '@/lib/auth';
+import { adjustProductAndInventory } from '@/lib/stock-sync';
 
-// Helper: Find matching storefront Product and InventoryItem even when cart name includes brand prefix
-async function findMatchingProductAndInventory(productId: string, name: string) {
-  const nameNorm = (name || '').trim().toLowerCase();
-
-  let prod = await prisma.product.findFirst({
-    where: {
-      OR: [
-        { id: productId },
-        { name: { equals: name, mode: 'insensitive' } },
-      ],
-    },
-    include: { variants: true },
-  });
-
-  if (!prod && nameNorm) {
-    const allProds = await prisma.product.findMany({ include: { variants: true } });
-    prod =
-      allProds.find((p) => {
-        const pName = (p.name || '').trim().toLowerCase();
-        const pFull = `${(p.brand || '').trim()} ${(p.name || '').trim()}`.trim().toLowerCase();
-        return pFull === nameNorm || pName === nameNorm || nameNorm.endsWith(pName);
-      }) || null;
-  }
-
-  let inv = await prisma.inventoryItem.findFirst({
-    where: {
-      OR: [
-        { id: productId },
-        { sku: productId },
-        { model: { equals: name, mode: 'insensitive' } },
-      ],
-    },
-  });
-
-  if (!inv) {
-    const allInv = await prisma.inventoryItem.findMany();
-    const prodBrandNorm = prod ? (prod.brand || '').trim().toLowerCase() : '';
-    const prodNameNorm = prod ? (prod.name || '').trim().toLowerCase() : '';
-
-    inv =
-      allInv.find((item) => {
-        const iBrand = (item.brand || '').trim().toLowerCase();
-        const iModel = (item.model || '').trim().toLowerCase();
-        const iFull = `${iBrand} ${iModel}`.trim();
-        if (iFull === nameNorm || iModel === nameNorm) return true;
-        if (prod && iBrand === prodBrandNorm && (iModel === prodNameNorm || iModel.includes(prodNameNorm) || prodNameNorm.includes(iModel))) {
-          return true;
-        }
-        return false;
-      }) || null;
-  }
-
-  return { prod, inv };
-}
-
-// Helper: Adjust stock (delta < 0 to reserve, delta > 0 to restore)
-async function adjustStock(productId: string, name: string, delta: number) {
-  const { prod, inv } = await findMatchingProductAndInventory(productId, name);
-
-  if (inv) {
-    const newStock = Math.max(0, inv.stock + delta);
-    await prisma.inventoryItem.update({
-      where: { id: inv.id },
-      data: {
-        stock: newStock,
-        status: newStock > 5 ? 'In Stock' : newStock > 0 ? 'Low Stock' : 'Out of Stock',
-      },
-    });
-  }
-
-  if (prod && prod.variants.length > 0) {
-    const variant = prod.variants[0];
-    const newStock = Math.max(0, variant.stock + delta);
-    await prisma.productVariant.update({
-      where: { id: variant.id },
-      data: { stock: newStock },
-    });
-  }
-}
-
-// Helper: Reduce stock from inventory when item added to cart
+// Helper: Reduce stock and increment sold count when item added to cart
 async function reduceStock(productId: string, name: string, qty: number) {
   try {
-    await adjustStock(productId, name, -Math.abs(qty));
+    await adjustProductAndInventory({ productId, name, stockDelta: -Math.abs(qty), soldDelta: Math.abs(qty) });
   } catch (e) {
     console.error('Failed to reduce stock on cart add:', e);
   }
 }
 
-// Helper: Restore stock to inventory when item removed or 3-day notice expired
+// Helper: Restore stock and revert sold count when item removed or 3-day notice expired
 async function restoreStock(productId: string, name: string, qty: number) {
   try {
-    await adjustStock(productId, name, Math.abs(qty));
+    await adjustProductAndInventory({ productId, name, stockDelta: Math.abs(qty), soldDelta: -Math.abs(qty) });
   } catch (e) {
     console.error('Failed to restore stock on cart remove:', e);
   }

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { sendPhilSMS } from '@/lib/philsms';
 import { requireAuth } from '@/lib/auth';
 import { recordAuditLog, getClientIp } from '@/lib/audit';
+import { adjustProductAndInventory } from '@/lib/stock-sync';
 
 // GET /api/orders
 export async function GET(request: NextRequest) {
@@ -45,6 +46,33 @@ export async function POST(request: NextRequest) {
         notice3DaysAt: body.notice3Days ? new Date() : null,
       },
     });
+
+    // Deduct stock & increment sold for direct purchases not already held in cart_items
+    try {
+      const existingCart = await prisma.cartItem.findMany({ where: { userId: targetUserId } }).catch(() => []);
+      const rawItemText = String(body.item || '');
+      const segments = rawItemText.split(',').map((s) => s.trim()).filter(Boolean);
+      for (const seg of segments) {
+        const qtyMatch = seg.match(/^(\d+)\s*x\s+(.+)$/i) || seg.match(/^(.+?)\s*\(x(\d+)\)$/i);
+        const qty = qtyMatch ? (Number(qtyMatch[1]) || Number(qtyMatch[2]) || 1) : 1;
+        const itemName = qtyMatch ? (isNaN(Number(qtyMatch[1])) ? qtyMatch[1] : qtyMatch[2]).trim() : seg;
+        const alreadyInCart = existingCart.some((c) => {
+          const cName = (c.name || '').trim().toLowerCase();
+          const iName = itemName.toLowerCase();
+          return cName === iName || cName.includes(iName) || iName.includes(cName);
+        });
+        if (!alreadyInCart) {
+          await adjustProductAndInventory({
+            productId: body.productId || '',
+            name: itemName,
+            stockDelta: -qty,
+            soldDelta: qty,
+          });
+        }
+      }
+    } catch (stockErr) {
+      console.warn('Order stock/sold sync warning:', stockErr);
+    }
     await recordAuditLog({
       actorId: auth.user.id, actorName: `${auth.user.firstName} ${auth.user.lastName}`,
       actorEmail: auth.user.email, actorRole: auth.user.role,
