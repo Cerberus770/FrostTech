@@ -302,6 +302,7 @@ export default function AdminDashboard() {
   const [installmentSmsMessage, setInstallmentSmsMessage] = useState('');
   const [isSendingInstallmentSms, setIsSendingInstallmentSms] = useState(false);
   const [recordingPaymentMethod, setRecordingPaymentMethod] = useState<'Cash' | 'GCash' | 'Bank Transfer'>('GCash');
+  const [recordingPaymentRef, setRecordingPaymentRef] = useState<string>('');
   const [installmentMonitoringPage, setInstallmentMonitoringPage] = useState(1);
   const [installmentMonitoringTermFilter, setInstallmentMonitoringTermFilter] = useState<'ALL' | '6' | '12' | '24'>('ALL');
   const [installmentMonitoringBalanceFilter, setInstallmentMonitoringBalanceFilter] = useState<'ALL' | 'ACTIVE' | 'PAID'>('ALL');
@@ -2489,23 +2490,58 @@ export default function AdminDashboard() {
   const handleRecordInstallmentPayment = async (inst: Installment, monthNum: number) => {
     try {
       const meta = parseInstallmentMeta(inst.issue);
+      const fin = getInstallmentFinancials(inst);
+      const existingPayments: any[] = Array.isArray(meta.payments) ? meta.payments : [];
+      const submittedPayment = existingPayments.find((p: any) => p.month === monthNum);
+      const paymentMethodUsed = submittedPayment ? (submittedPayment.method || 'GCash') : recordingPaymentMethod;
+      const refToSave = submittedPayment?.refNo ? String(submittedPayment.refNo).trim() : recordingPaymentRef.trim();
+
+      if (!submittedPayment && paymentMethodUsed === 'GCash' && !refToSave) {
+        showAlert({
+          title: 'GCash Reference Required',
+          message: 'Please enter the GCash Reference Number before recording a GCash payment.',
+          type: 'warning',
+        });
+        return;
+      }
+
+      const confirmMsg = refToSave
+        ? `Record Month #${monthNum} of ${fin.term} payment of ₱${fin.monthlyAmortization.toLocaleString()} via ${paymentMethodUsed} (Ref #${refToSave}) for ${inst.name}?`
+        : `Record Month #${monthNum} of ${fin.term} payment of ₱${fin.monthlyAmortization.toLocaleString()} via ${paymentMethodUsed} for ${inst.name}?`;
+
+      const ok = await confirm({
+        title: submittedPayment ? 'Confirm Accept Payment' : 'Confirm Record Payment',
+        message: confirmMsg,
+        confirmText: 'Confirm & Record',
+      });
+      if (!ok) return;
+
       const paidMonths: number[] = Array.isArray(meta.paidMonths) ? meta.paidMonths : [];
       if (!paidMonths.includes(monthNum)) {
         paidMonths.push(monthNum);
       }
       meta.paidMonths = paidMonths;
 
-      // Check if customer submitted a reference number and mark it verified
-      const submittedPayment = Array.isArray(meta.payments) ? meta.payments.find((p: any) => p.month === monthNum) : null;
-      if (Array.isArray(meta.payments)) {
-        meta.payments = meta.payments.map((p: any) =>
-          p.month === monthNum ? { ...p, status: 'VERIFIED', verifiedAt: new Date().toISOString() } : p
+      if (submittedPayment) {
+        meta.payments = existingPayments.map((p: any) =>
+          p.month === monthNum
+            ? { ...p, method: paymentMethodUsed, status: 'VERIFIED', verifiedAt: new Date().toISOString() }
+            : p
         );
+      } else {
+        meta.payments = [
+          ...existingPayments,
+          {
+            month: monthNum,
+            method: paymentMethodUsed,
+            refNo: refToSave || null,
+            status: 'VERIFIED',
+            verifiedAt: new Date().toISOString(),
+          },
+        ];
       }
 
       const issueString = JSON.stringify(meta);
-      const fin = getInstallmentFinancials(inst);
-      const paymentMethodUsed = submittedPayment ? 'GCash' : recordingPaymentMethod;
 
       const res = await fetch('/api/installments', {
         method: 'PATCH',
@@ -2516,6 +2552,7 @@ export default function AdminDashboard() {
       if (res.ok) {
         setInstallments(installments.map((i) => (i.id === inst.id ? { ...i, issue: issueString } : i)));
         setSelectedInstallment({ ...inst, issue: issueString });
+        if (!submittedPayment) setRecordingPaymentRef('');
 
         // Open official receipt modal
         const rData: ReceiptData = {
@@ -2537,16 +2574,16 @@ export default function AdminDashboard() {
           ],
           subtotal: fin.monthlyAmortization,
           totalAmount: fin.monthlyAmortization,
-          notes: submittedPayment?.refNo
-            ? `Verified GCash Ref #${submittedPayment.refNo}. Official installment amortization receipt (Month ${monthNum} of ${fin.term}). Balance deducted successfully.`
+          notes: refToSave
+            ? `Verified ${paymentMethodUsed} Ref #${refToSave}. Official installment amortization receipt (Month ${monthNum} of ${fin.term}). Balance deducted successfully.`
             : `Official monthly installment amortization receipt (Month ${monthNum} of ${fin.term}). Payment received via ${paymentMethodUsed}.`,
         };
         setAdminReceiptData(rData);
         setIsAdminReceiptOpen(true);
         showAlert({
           title: submittedPayment ? 'Payment Accepted & Verified!' : 'Payment Recorded!',
-          message: submittedPayment?.refNo
-            ? `Successfully accepted and verified Month ${monthNum} payment (GCash Ref #${submittedPayment.refNo}) of ₱${fin.monthlyAmortization.toLocaleString()}. Customer remaining balance has been deducted.`
+          message: refToSave
+            ? `Successfully recorded Month ${monthNum} payment (${paymentMethodUsed} Ref #${refToSave}) of ₱${fin.monthlyAmortization.toLocaleString()}.`
             : `Successfully recorded Month ${monthNum} payment of ₱${fin.monthlyAmortization.toLocaleString()} via ${paymentMethodUsed}. Official receipt generated.`,
           type: 'success',
         });
@@ -12115,6 +12152,32 @@ export default function AdminDashboard() {
                               </button>
                             ))}
                           </div>
+                          {(recordingPaymentMethod === 'GCash' || recordingPaymentMethod === 'Bank Transfer') && (
+                            <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '0.25rem' }}>
+                              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', whiteSpace: 'nowrap' }}>
+                                {recordingPaymentMethod === 'GCash' ? 'GCash Ref No. *:' : 'Bank Ref No.:'}
+                              </label>
+                              <input
+                                type="text"
+                                value={recordingPaymentRef}
+                                onChange={(e) => setRecordingPaymentRef(e.target.value)}
+                                placeholder={
+                                  recordingPaymentMethod === 'GCash'
+                                    ? 'Enter GCash Reference Number (Required)'
+                                    : 'Enter Bank Transfer Reference Number (Optional)'
+                                }
+                                style={{
+                                  flex: 1,
+                                  padding: '0.42rem 0.75rem',
+                                  borderRadius: '8px',
+                                  border: recordingPaymentMethod === 'GCash' && !recordingPaymentRef.trim() ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
+                                  fontSize: '0.82rem',
+                                  color: '#0f172a',
+                                  background: '#ffffff',
+                                }}
+                              />
+                            </div>
+                          )}
                         </div>
 
                         {/* Banner if customer has submitted pending payments */}
@@ -12218,7 +12281,7 @@ export default function AdminDashboard() {
                                             </span>
                                             <div style={{ fontSize: '0.71rem', color: isPaid ? '#16a34a' : '#b45309', fontWeight: 700, marginTop: '3px' }}>
                                               {isPaid ? (
-                                                <span><i className="fa-solid fa-circle-check"></i> Verified (GCash)</span>
+                                                <span><i className="fa-solid fa-circle-check"></i> Verified ({submittedPay.method || 'GCash'})</span>
                                               ) : (
                                                 <span><i className="fa-solid fa-clock"></i> Pending Review</span>
                                               )}
@@ -12230,8 +12293,8 @@ export default function AdminDashboard() {
                                             )}
                                           </div>
                                         ) : isPaid ? (
-                                          <span style={{ fontSize: '0.78rem', color: '#64748b', fontStyle: 'italic' }}>
-                                            Direct / Cash
+                                          <span style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 600 }}>
+                                            {submittedPay?.method ? `Direct / ${submittedPay.method}` : 'Direct / Cash'}
                                           </span>
                                         ) : (
                                           <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
@@ -12269,7 +12332,7 @@ export default function AdminDashboard() {
                                                 customerName: selectedInstallment.name,
                                                 customerPhone: selectedInstallment.user?.phone || undefined,
                                                 location: selectedInstallment.location || 'Customer Address',
-                                                paymentMethod: recordingPaymentMethod,
+                                                paymentMethod: submittedPay?.method || (submittedPay?.refNo ? 'GCash' : 'Cash'),
                                                 status: 'Paid',
                                                 items: [
                                                   {
