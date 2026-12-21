@@ -219,6 +219,22 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   const [isCustomerLoggedIn, setIsCustomerLoggedIn] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const advertisementImages = [
+    '/advertisements/ad-1.jpg',
+    '/advertisements/ad-2.jpg',
+    '/advertisements/ad-3.jpg',
+    '/advertisements/ad-4.jpg',
+    '/advertisements/ad-5.jpg',
+    '/advertisements/ad-6.jpg',
+  ];
+  const [adSlide, setAdSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setAdSlide((prev) => (prev + 1) % 6);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -604,24 +620,83 @@ export default function HomePage() {
         </ul>
       </nav>
 
-      {/* Promotional Banner (Shopee Style) */}
+      {/* Promotional Banner (Shopee Style Advertisement Carousel) */}
       <section className="shopee-banner-section">
-        <div className="shopee-main-banner">
-          <div className="main-banner-content">
-            <span className="badge">FREE SHIPPING ARAW-ARAW</span>
-            <h2>LESS GASTOS WHEN YOU<br />SHOP FROM HOME!</h2>
-            <p>UNLI ₱249 MIN. SPEND • Free Standard Installation</p>
-            <Link href="#products" className="btn">Shop Now &rarr;</Link>
-          </div>
-          <img src="/hero-bg.png" alt="Main AC Promo" className="main-banner-img" />
+        <div
+          className="shopee-main-banner"
+          style={{ position: 'relative', overflow: 'hidden', padding: 0, background: '#0f172a' }}
+        >
+          <img
+            src={advertisementImages[adSlide]}
+            alt={`FrostTech Advertisement ${adSlide + 1}`}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
+          />
+
+          <button
+            type="button"
+            aria-label="Previous advertisement"
+            onClick={() => setAdSlide((prev) => (prev - 1 + advertisementImages.length) % advertisementImages.length)}
+            style={{
+              position: 'absolute',
+              left: '12px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              border: 'none',
+              background: 'rgba(15, 23, 42, 0.55)',
+              color: '#ffffff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 3,
+            }}
+          >
+            <i className="fa-solid fa-chevron-left"></i>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Next advertisement"
+            onClick={() => setAdSlide((prev) => (prev + 1) % advertisementImages.length)}
+            style={{
+              position: 'absolute',
+              right: '12px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              border: 'none',
+              background: 'rgba(15, 23, 42, 0.55)',
+              color: '#ffffff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 3,
+            }}
+          >
+            <i className="fa-solid fa-chevron-right"></i>
+          </button>
 
           {/* Carousel Dots */}
-          <div className="carousel-dots">
-            <span className="dot active"></span>
-            <span className="dot"></span>
-            <span className="dot"></span>
-            <span className="dot"></span>
-            <span className="dot"></span>
+          <div className="carousel-dots" style={{ zIndex: 3 }}>
+            {advertisementImages.map((_, idx) => (
+              <span
+                key={idx}
+                className={`dot ${adSlide === idx ? 'active' : ''}`}
+                onClick={() => setAdSlide(idx)}
+                style={{ cursor: 'pointer' }}
+              ></span>
+            ))}
           </div>
         </div>
 
