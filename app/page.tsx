@@ -620,40 +620,63 @@ export default function HomePage() {
         </ul>
       </nav>
 
-      {/* Promotional Banner (Shopee Style Advertisement Carousel) */}
+      {/* Promotional Banner (3-Poster Advertisement Carousel) */}
       <section
-        className="shopee-banner-section"
         style={{
-          display: 'block',
-          maxWidth: '960px',
+          maxWidth: '920px',
           margin: '0 auto',
-          padding: '1rem 5% 1.5rem',
+          padding: '1.25rem 5% 1.5rem',
         }}
       >
-        <div
-          className="shopee-main-banner"
-          style={{
-            position: 'relative',
-            overflow: 'hidden',
-            padding: 0,
-            background: '#0f172a',
-            height: 'clamp(220px, 30vw, 340px)',
-            borderRadius: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <img
-            src={advertisementImages[adSlide]}
-            alt={`FrostTech Advertisement ${adSlide + 1}`}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'contain',
-              display: 'block',
-            }}
-          />
+        <div style={{ position: 'relative' }}>
+          <style>{`
+            .ft-ad-grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 14px;
+            }
+            @media (max-width: 767px) {
+              .ft-ad-grid {
+                grid-template-columns: 1fr;
+                max-width: 310px;
+                margin: 0 auto;
+              }
+              .ft-ad-secondary {
+                display: none !important;
+              }
+            }
+          `}</style>
+
+          <div className="ft-ad-grid">
+            {[0, 1, 2].map((offset) => {
+              const idx = (adSlide + offset) % advertisementImages.length;
+              return (
+                <div
+                  key={`${idx}-${offset}`}
+                  className={offset > 0 ? 'ft-ad-secondary' : undefined}
+                  style={{
+                    aspectRatio: '4 / 5',
+                    borderRadius: '14px',
+                    overflow: 'hidden',
+                    boxShadow: '0 6px 18px rgba(15, 23, 42, 0.1)',
+                    border: '1px solid #e2e8f0',
+                    background: '#ffffff',
+                  }}
+                >
+                  <img
+                    src={advertisementImages[idx]}
+                    alt={`FrostTech Advertisement ${idx + 1}`}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
           <button
             type="button"
@@ -661,19 +684,20 @@ export default function HomePage() {
             onClick={() => setAdSlide((prev) => (prev - 1 + advertisementImages.length) % advertisementImages.length)}
             style={{
               position: 'absolute',
-              left: '12px',
+              left: '-14px',
               top: '50%',
               transform: 'translateY(-50%)',
               width: '34px',
               height: '34px',
               borderRadius: '50%',
-              border: 'none',
-              background: 'rgba(15, 23, 42, 0.55)',
-              color: '#ffffff',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#0f172a',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.14)',
               zIndex: 3,
             }}
           >
@@ -686,36 +710,43 @@ export default function HomePage() {
             onClick={() => setAdSlide((prev) => (prev + 1) % advertisementImages.length)}
             style={{
               position: 'absolute',
-              right: '12px',
+              right: '-14px',
               top: '50%',
               transform: 'translateY(-50%)',
               width: '34px',
               height: '34px',
               borderRadius: '50%',
-              border: 'none',
-              background: 'rgba(15, 23, 42, 0.55)',
-              color: '#ffffff',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#0f172a',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.14)',
               zIndex: 3,
             }}
           >
             <i className="fa-solid fa-chevron-right"></i>
           </button>
+        </div>
 
-          {/* Carousel Dots */}
-          <div className="carousel-dots" style={{ zIndex: 3 }}>
-            {advertisementImages.map((_, idx) => (
-              <span
-                key={idx}
-                className={`dot ${adSlide === idx ? 'active' : ''}`}
-                onClick={() => setAdSlide(idx)}
-                style={{ cursor: 'pointer' }}
-              ></span>
-            ))}
-          </div>
+        {/* Carousel Dots cleanly below posters */}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '0.85rem' }}>
+          {advertisementImages.map((_, idx) => (
+            <span
+              key={idx}
+              onClick={() => setAdSlide(idx)}
+              style={{
+                width: adSlide === idx ? '22px' : '8px',
+                height: '8px',
+                borderRadius: '999px',
+                background: adSlide === idx ? '#052e80' : '#cbd5e1',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+              }}
+            ></span>
+          ))}
         </div>
       </section>
 
