@@ -5097,7 +5097,7 @@ export default function AdminDashboard() {
                         <i className="fa-solid fa-boxes-stacked" style={{ fontSize: '1.2rem', color: '#d97706', marginTop: '2px', flexShrink: 0 }}></i>
                         <div>
                           <strong>Live Cart Stock Holds:</strong> When customers add an AC unit to their shopping cart, the inventory stock is immediately reduced to reserve it.
-                          You can send a <strong>3-Day Notice</strong> SMS urging them to checkout, or click <strong>Release to Stock</strong> to return the items back to the inventory stack and remove them from the customer&apos;s cart.
+                          A <strong>3-Day Notice</strong> SMS is automatically sent when a customer adds an item to their cart. Items not checked out within 3 days are automatically released, or you can click <strong>Release to Stock</strong> anytime.
                         </div>
                       </div>
 
@@ -5181,30 +5181,6 @@ export default function AdminDashboard() {
                                           </td>
                                           <td style={{ padding: '0.8rem 1rem', textAlign: 'right' }}>
                                             <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                                              {/* Send 3-Day Notice Button */}
-                                              {!c.notice3Days && (
-                                                <button
-                                                  onClick={() => handleSendCart3DayNotice(c)}
-                                                  title="Send SMS 3-Day Notice to Customer"
-                                                  style={{
-                                                    background: '#fffbeb',
-                                                    border: '1px solid #fde68a',
-                                                    color: '#b45309',
-                                                    borderRadius: '6px',
-                                                    padding: '5px 10px',
-                                                    fontSize: '0.78rem',
-                                                    fontWeight: 700,
-                                                    cursor: 'pointer',
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '5px',
-                                                  }}
-                                                >
-                                                  <i className="fa-solid fa-paper-plane"></i>
-                                                  3-Day Notice
-                                                </button>
-                                              )}
-
                                               {/* Release to Stock Button */}
                                               <button
                                                 onClick={() => handleReleaseCartToStock(c)}
