@@ -621,10 +621,28 @@ export default function HomePage() {
       </nav>
 
       {/* Promotional Banner (Shopee Style Advertisement Carousel) */}
-      <section className="shopee-banner-section">
+      <section
+        className="shopee-banner-section"
+        style={{
+          display: 'block',
+          maxWidth: '960px',
+          margin: '0 auto',
+          padding: '1rem 5% 1.5rem',
+        }}
+      >
         <div
           className="shopee-main-banner"
-          style={{ position: 'relative', overflow: 'hidden', padding: 0, background: '#0f172a' }}
+          style={{
+            position: 'relative',
+            overflow: 'hidden',
+            padding: 0,
+            background: '#0f172a',
+            height: 'clamp(220px, 30vw, 340px)',
+            borderRadius: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <img
             src={advertisementImages[adSlide]}
@@ -632,7 +650,7 @@ export default function HomePage() {
             style={{
               width: '100%',
               height: '100%',
-              objectFit: 'cover',
+              objectFit: 'contain',
               display: 'block',
             }}
           />
@@ -697,28 +715,6 @@ export default function HomePage() {
                 style={{ cursor: 'pointer' }}
               ></span>
             ))}
-          </div>
-        </div>
-
-        <div className="shopee-side-banners">
-          <div className="side-banner side-banner-top">
-            <div className="side-banner-content">
-              <h4><i className="fa-solid fa-shield-heart"></i> FrostCare Protect</h4>
-              <p>EXTENDED WARRANTY FOR<br />CRITICAL BREAKDOWNS</p>
-              <span className="small-text">Up to ₱50,000 coverage</span>
-            </div>
-            <img src="/service-bg.png" alt="FrostCare" className="side-banner-img" />
-          </div>
-          <div className="side-banner side-banner-bottom">
-            <div className="side-banner-content">
-              <h4><i className="fa-solid fa-building-columns"></i> Metrobank</h4>
-              <p>EXTRA ₱1,500 OFF<br /><span className="highlight">EVERY FRIDAY</span></p>
-              <div className="tags">
-                <span><i className="fa-solid fa-truck"></i> Free Ship</span>
-                <span><i className="fa-solid fa-tags"></i> Vouchers</span>
-              </div>
-            </div>
-            <img src="/hero-bg.png" alt="Bank Promo" className="side-banner-img" />
           </div>
         </div>
       </section>
