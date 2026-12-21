@@ -5710,100 +5710,115 @@ export default function AdminDashboard() {
                                     </>
                                   )}
 
-                                  {/* Step 2: CI_ACCEPTED - Assign technician & schedule, or jump to monitoring */}
-                                  {inst.status === 'CI_ACCEPTED' && (
-                                    <>
-                                      <button
-                                        onClick={() => handleOpenScheduleInstallmentModal(inst)}
-                                        style={{
-                                          padding: '6px 14px',
-                                          borderRadius: '6px',
-                                          background: 'linear-gradient(135deg, #16a34a 0%, #22c55e 100%)',
-                                          color: 'white',
-                                          border: 'none',
-                                          fontWeight: 700,
-                                          fontSize: '0.82rem',
-                                          cursor: 'pointer',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '6px',
-                                          boxShadow: '0 2px 5px rgba(22, 163, 74, 0.25)',
-                                        }}
-                                        title="Assign technician and schedule installation"
-                                      >
-                                        <i className="fa-solid fa-calendar-check" style={{ fontSize: '0.75rem' }}></i>
-                                        Assign &amp; Schedule
-                                      </button>
-                                      <button
-                                        onClick={() => {
-                                          setActiveTab('tab-installment-monitoring');
-                                          handleOpenInstallmentMonitor(inst);
-                                        }}
-                                        style={{
-                                          padding: '6px 12px',
-                                          borderRadius: '6px',
-                                          background: '#e0f2fe',
-                                          color: '#0369a1',
-                                          border: '1px solid #bae6fd',
-                                          fontWeight: 700,
-                                          fontSize: '0.82rem',
-                                          cursor: 'pointer',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '4px',
-                                        }}
-                                        title="Monitor remaining balance in Installment Monitoring"
-                                      >
-                                        <i className="fa-solid fa-chart-pie" style={{ fontSize: '0.75rem' }}></i>
-                                        Monitor Balance
-                                      </button>
-                                      <button
-                                        onClick={() => handleRejectInstallment(inst)}
-                                        style={{
-                                          padding: '6px 12px',
-                                          borderRadius: '6px',
-                                          background: '#fee2e2',
-                                          color: '#dc2626',
-                                          border: '1px solid #fca5a5',
-                                          fontWeight: 700,
-                                          fontSize: '0.82rem',
-                                          cursor: 'pointer',
-                                        }}
-                                        title="Reject application"
-                                      >
-                                        Reject
-                                      </button>
-                                    </>
-                                  )}
+                                  {/* Step 2: CI_ACCEPTED - Show Assign & Schedule only after CI Officer approves (ciVerified) */}
+                                  {inst.status === 'CI_ACCEPTED' && (() => {
+                                    const instMeta = parseInstallmentMeta(inst.issue);
+                                    const isCiApproved = Boolean(instMeta.ciVerified);
+                                    return (
+                                      <>
+                                        {isCiApproved ? (
+                                          <button
+                                            onClick={() => handleOpenScheduleInstallmentModal(inst)}
+                                            style={{
+                                              padding: '6px 14px',
+                                              borderRadius: '6px',
+                                              background: 'linear-gradient(135deg, #16a34a 0%, #22c55e 100%)',
+                                              color: 'white',
+                                              border: 'none',
+                                              fontWeight: 700,
+                                              fontSize: '0.82rem',
+                                              cursor: 'pointer',
+                                              display: 'inline-flex',
+                                              alignItems: 'center',
+                                              gap: '6px',
+                                              boxShadow: '0 2px 5px rgba(22, 163, 74, 0.25)',
+                                            }}
+                                            title="Assign technician and schedule installation"
+                                          >
+                                            <i className="fa-solid fa-calendar-check" style={{ fontSize: '0.75rem' }}></i>
+                                            Assign &amp; Schedule
+                                          </button>
+                                        ) : (
+                                          <span
+                                            style={{
+                                              padding: '6px 10px',
+                                              borderRadius: '6px',
+                                              background: '#fef3c7',
+                                              color: '#92400e',
+                                              border: '1px solid #fde68a',
+                                              fontWeight: 700,
+                                              fontSize: '0.78rem',
+                                              display: 'inline-flex',
+                                              alignItems: 'center',
+                                              gap: '5px',
+                                            }}
+                                            title="Waiting for CI Officer to verify and approve in Technician Portal"
+                                          >
+                                            <i className="fa-solid fa-hourglass-half" style={{ fontSize: '0.72rem' }}></i>
+                                            Awaiting CI Approval
+                                          </span>
+                                        )}
+                                        <button
+                                          onClick={() => handleRejectInstallment(inst)}
+                                          style={{
+                                            padding: '6px 12px',
+                                            borderRadius: '6px',
+                                            background: '#fee2e2',
+                                            color: '#dc2626',
+                                            border: '1px solid #fca5a5',
+                                            fontWeight: 700,
+                                            fontSize: '0.82rem',
+                                            cursor: 'pointer',
+                                          }}
+                                          title="Reject application"
+                                        >
+                                          Reject
+                                        </button>
+                                      </>
+                                    );
+                                  })()}
 
-                                  {inst.status === 'COMPLETED' && (
-                                    <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
-                                      <span style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                        <i className="fa-solid fa-circle-check"></i> Dispatched to Schedule
-                                      </span>
-                                      <button
-                                        onClick={() => {
-                                          setActiveTab('tab-installment-monitoring');
-                                          handleOpenInstallmentMonitor(inst);
-                                        }}
-                                        style={{
-                                          padding: '4px 10px',
-                                          borderRadius: '6px',
-                                          background: '#f0fdf4',
-                                          color: '#166534',
-                                          border: '1px solid #bbf7d0',
-                                          fontWeight: 700,
-                                          fontSize: '0.78rem',
-                                          cursor: 'pointer',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '4px',
-                                        }}
-                                      >
-                                        <i className="fa-solid fa-chart-pie"></i> Monitor Balance
-                                      </button>
-                                    </div>
-                                  )}
+                                  {inst.status === 'COMPLETED' && (() => {
+                                    const matchingDispatch = dispatch.find(
+                                      (d) =>
+                                        (d.notes && d.notes.includes(inst.appId)) ||
+                                        (d.name?.toLowerCase() === inst.name?.toLowerCase() &&
+                                          d.item?.toLowerCase() === inst.item?.toLowerCase() &&
+                                          (d.type === 'New Installation' || d.type === 'Delivery'))
+                                    );
+                                    const isDeliveryCompleted = matchingDispatch ? matchingDispatch.status === 'Completed' : true;
+                                    return (
+                                      <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                                        <span style={{ fontSize: '0.8rem', color: isDeliveryCompleted ? '#16a34a' : '#0284c7', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                          <i className={`fa-solid ${isDeliveryCompleted ? 'fa-circle-check' : 'fa-truck-fast'}`}></i>
+                                          {isDeliveryCompleted ? 'Dispatched & Delivered' : 'Delivery Pending'}
+                                        </span>
+                                        {isDeliveryCompleted && (
+                                          <button
+                                            onClick={() => {
+                                              setActiveTab('tab-installment-monitoring');
+                                              handleOpenInstallmentMonitor(inst);
+                                            }}
+                                            style={{
+                                              padding: '4px 10px',
+                                              borderRadius: '6px',
+                                              background: '#f0fdf4',
+                                              color: '#166534',
+                                              border: '1px solid #bbf7d0',
+                                              fontWeight: 700,
+                                              fontSize: '0.78rem',
+                                              cursor: 'pointer',
+                                              display: 'inline-flex',
+                                              alignItems: 'center',
+                                              gap: '4px',
+                                            }}
+                                          >
+                                            <i className="fa-solid fa-chart-pie"></i> Monitor Balance
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
 
                                   {inst.status === 'REJECTED' && (
                                     <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontStyle: 'italic' }}>
