@@ -11,6 +11,7 @@ import { CartItem } from '@/lib/types';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 import GoogleMap from '@/components/GoogleMap';
 import { compressAndUploadImage } from '@/lib/upload-image';
+import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
 function GeocodedMap({ address, onLocationSelect }: { address: string; onLocationSelect?: (coords: { lat: number; lng: number }) => void }) {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -573,78 +574,20 @@ export default function CartPage() {
   };
 
   const handleDownloadInstallmentForm = () => {
-    const formContent = `
-=============================================================
-         FROSTECH — INSTALLMENT APPLICATION FORM
-=============================================================
-
-Date: ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-
--------------------------------------------------------------
-                     APPLICANT INFORMATION
--------------------------------------------------------------
-Full Name:      ________________________________________
-Date of Birth:  ________________________________________
-Address:        ________________________________________
-City:           ________________________________________
-Contact No:     ________________________________________
-Email:          ________________________________________
-
--------------------------------------------------------------
-                    EMPLOYMENT DETAILS
--------------------------------------------------------------
-Employer:       ________________________________________
-Position:       ________________________________________
-Monthly Income: ________________________________________
-Length of Stay:  ________________________________________
-
--------------------------------------------------------------
-                   VALID ID INFORMATION
--------------------------------------------------------------
-ID Type:        ________________________________________
-ID Number:      ________________________________________
-Date Issued:    ________________________________________
-
--------------------------------------------------------------
-                       ORDER DETAILS
--------------------------------------------------------------
-${selectedItems.map(i => `${i.quantity}x ${i.name}  —  ₱${(i.price * i.quantity).toLocaleString()}`).join('\n')}
-
-Total Amount:   ₱${total.toLocaleString()}
-Payment Plan:   Installment
-
--------------------------------------------------------------
-                    TERMS & CONDITIONS
--------------------------------------------------------------
-1. The applicant agrees to pay the monthly installment on
-   or before the due date.
-2. Late payments may incur a penalty of 3% per month.
-3. FrostTech reserves the right to repossess the unit in
-   case of non-payment exceeding 3 months.
-4. A valid government-issued ID is required.
-
--------------------------------------------------------------
-                        SIGNATURES
--------------------------------------------------------------
-
-Applicant Signature: ___________________  Date: ___________
-
-FrostTech Representative: ______________  Date: ___________
-
-=============================================================
-    Please submit this form to any FrostTech branch or
-         email it to support@frostech.com
-=============================================================
-`;
-    const blob = new Blob([formContent], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'FrostTech_Installment_Application.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const acSummary = selectedItems.map((i) => `${i.quantity}x ${i.name}`).join(', ') || 'Air Conditioning Unit';
+    const fullAddress = [checkoutAddress, checkoutCity].filter(Boolean).join(', ');
+    const downpayment = Math.round(total * 0.15);
+    generateInstallmentApplicationPdf({
+      fullName: checkoutName || (typeof window !== 'undefined' ? sessionStorage.getItem('userName') || '' : '') || 'Customer',
+      address: fullAddress || undefined,
+      phone: checkoutPhone || undefined,
+      email: checkoutEmail || (typeof window !== 'undefined' ? sessionStorage.getItem('userEmail') || undefined : undefined),
+      acUnit: acSummary,
+      totalContractPrice: total,
+      downpayment,
+      term: 6,
+      startDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    });
   };
 
   return (
@@ -1607,7 +1550,7 @@ FrostTech Representative: ______________  Date: ___________
                         padding: '0.55rem 1.25rem', fontSize: '0.85rem', fontWeight: 600,
                         background: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
                       }}>
-                        <i className="fa-solid fa-download"></i> Download Installment Form
+                        <i className="fa-solid fa-file-pdf"></i> Download Application Form (PDF)
                       </button>
                     </div>
                   </div>
