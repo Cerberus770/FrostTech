@@ -49,20 +49,31 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const result = await uploadImageToSupabase({
-      buffer,
-      contentType: file.type,
-      originalName: file.name || 'upload.jpg',
-      folder,
-      uploadedBy: Number.isInteger(Number(auth.user.id)) ? Number(auth.user.id) : null,
-    });
+    try {
+      const result = await uploadImageToSupabase({
+        buffer,
+        contentType: file.type,
+        originalName: file.name || 'upload.jpg',
+        folder,
+        uploadedBy: Number.isInteger(Number(auth.user.id)) ? Number(auth.user.id) : null,
+      });
 
-    return NextResponse.json({
-      success: true,
-      url: result.url,
-      storagePath: result.storagePath,
-      fileName: result.fileName,
-    });
+      return NextResponse.json({
+        success: true,
+        url: result.url,
+        storagePath: result.storagePath,
+        fileName: result.fileName,
+      });
+    } catch (storageErr) {
+      console.warn('Supabase storage unavailable, falling back to inline data URL:', storageErr);
+      const dataUrl = `data:${file.type || 'image/jpeg'};base64,${buffer.toString('base64')}`;
+      return NextResponse.json({
+        success: true,
+        url: dataUrl,
+        storagePath: null,
+        fileName: file.name || 'upload.jpg',
+      });
+    }
   } catch (err) {
     console.error('Upload API error:', err);
     const message = err instanceof Error ? err.message : 'Failed to upload image.';
