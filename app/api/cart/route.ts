@@ -108,6 +108,18 @@ export async function GET(request: NextRequest) {
 
     const userId = auth.user.role === 'ADMIN' ? requestedUserId : auth.user.id;
 
+    // Auto-activate 3-day notice on any existing cart holds that don't have it set yet
+    try {
+      await prisma.$executeRawUnsafe(`
+        UPDATE cart_items
+        SET "notice3Days" = true,
+            "notice3DaysAt" = COALESCE("notice3DaysAt", "createdAt", NOW())
+        WHERE "notice3Days" = false OR "notice3Days" IS NULL OR "notice3DaysAt" IS NULL
+      `);
+    } catch (e) {
+      console.warn('Auto-activate notice3Days error:', e);
+    }
+
     // Check for expired items (notice3Days active > 3 days OR older than 5 days without purchase)
     const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
     const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
@@ -271,6 +283,8 @@ export async function POST(request: NextRequest) {
             price: Number(price),
             image: image || '/hero-bg.png',
             quantity: addQty,
+            notice3Days: true,
+            notice3DaysAt: new Date(),
             createdAt: new Date(),
           },
         });
