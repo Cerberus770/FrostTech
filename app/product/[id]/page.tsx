@@ -9,6 +9,7 @@ import Header from '@/components/Header';
 import AuthModal from '@/components/AuthModal';
 import { products } from '@/lib/products';
 import { Product, CartItem } from '@/lib/types';
+import { compressAndUploadImage } from '@/lib/upload-image';
 
 export default function ProductDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
@@ -31,6 +32,9 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [pendingAction, setPendingAction] = useState<'cart' | 'buy' | null>(null);
   const [paymentMode, setPaymentMode] = useState('cod');
+  const [gcashRefNo, setGcashRefNo] = useState('');
+  const [gcashProofUrl, setGcashProofUrl] = useState('');
+  const [uploadingGcashProof, setUploadingGcashProof] = useState(false);
   const [saveInfo, setSaveInfo] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState(1);
   const [checkoutForm, setCheckoutForm] = useState({
@@ -295,6 +299,11 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
   };
 
   const confirmPurchase = async () => {
+    if (paymentMode === 'gcash' && !gcashRefNo.trim() && !gcashProofUrl) {
+      alert('Please enter your GCash Reference Number or upload a payment proof image.');
+      return;
+    }
+
     const userId = sessionStorage.getItem('userId');
     const userName = sessionStorage.getItem('userName') || `${checkoutForm.firstName} ${checkoutForm.lastName}`;
     const paymentLabels: Record<string, string> = { gcash: 'GCash', bank: 'Bank Transfer', cod: 'Cash on Arrival', installment: 'Installment' };
@@ -330,7 +339,12 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
             name: userName,
             location: fullAddress,
             item: `${product!.brand} ${product!.name} (x${quantity})`,
-            payment: paymentLabels[paymentMode] || paymentMode,
+            payment:
+              paymentMode === 'gcash' && gcashRefNo.trim()
+                ? `GCash (Ref: ${gcashRefNo.trim()})`
+                : paymentLabels[paymentMode] || paymentMode,
+            downpaymentProof: paymentMode === 'gcash' && gcashProofUrl ? gcashProofUrl : undefined,
+            hasDownpayment: paymentMode === 'gcash' ? Boolean(gcashProofUrl || gcashRefNo.trim()) : false,
             status: 'Processing',
             date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           }),
@@ -1111,6 +1125,120 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                     </div>
                   ))}
                 </div>
+
+                {/* GCash QR Code, Reference Number & Proof Upload */}
+                {paymentMode === 'gcash' && (
+                  <div style={{
+                    padding: '1rem 1.15rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: '#eff6ff',
+                    border: '1.5px solid #93c5fd',
+                    marginBottom: '1.25rem',
+                  }}>
+                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                      <img
+                        src="/gcash-qr.svg"
+                        alt="FrostTech GCash QR Code"
+                        style={{
+                          width: '130px',
+                          height: '130px',
+                          borderRadius: '10px',
+                          border: '1px solid #bfdbfe',
+                          background: '#ffffff',
+                          padding: '6px',
+                          objectFit: 'contain',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div style={{ flex: '1 1 200px' }}>
+                        <div style={{ fontWeight: 800, color: '#1e3a8a', fontSize: '0.92rem', marginBottom: '4px' }}>
+                          <i className="fa-solid fa-qrcode" style={{ marginRight: '6px' }}></i>
+                          Scan to Pay via GCash
+                        </div>
+                        <p style={{ margin: '0 0 6px', fontSize: '0.78rem', color: '#334155', lineHeight: 1.45 }}>
+                          Amount to Pay: <strong style={{ color: '#052e80' }}>₱{(product.price * quantity).toLocaleString()}</strong>
+                        </p>
+                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#475569', lineHeight: 1.4 }}>
+                          After scanning and paying, enter your <strong>GCash Reference Number</strong> or upload a <strong>Screenshot Proof</strong> below.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#1e293b', marginBottom: '4px' }}>
+                          GCash Reference Number (or upload proof image below)
+                        </label>
+                        <input
+                          type="text"
+                          value={gcashRefNo}
+                          onChange={(e) => setGcashRefNo(e.target.value)}
+                          placeholder="e.g. 9012 3456 7890"
+                          style={{
+                            width: '100%',
+                            padding: '0.55rem 0.75rem',
+                            borderRadius: '8px',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '0.85rem',
+                            background: '#ffffff',
+                            color: '#0f172a',
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#1e293b', marginBottom: '4px' }}>
+                          Upload GCash Payment Proof (Image)
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <label style={{
+                            padding: '0.5rem 0.9rem',
+                            borderRadius: '8px',
+                            border: '1.5px dashed #3b82f6',
+                            background: '#ffffff',
+                            color: '#1d4ed8',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            cursor: uploadingGcashProof ? 'wait' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}>
+                            <i className={`fa-solid ${uploadingGcashProof ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'}`}></i>
+                            {uploadingGcashProof ? 'Uploading...' : gcashProofUrl ? 'Change Proof Image' : 'Upload Payment Screenshot'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={uploadingGcashProof}
+                              style={{ display: 'none' }}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setUploadingGcashProof(true);
+                                try {
+                                  const url = await compressAndUploadImage(file, 'downpayments');
+                                  setGcashProofUrl(url);
+                                } catch (err: any) {
+                                  alert(err?.message || 'Failed to upload proof image.');
+                                } finally {
+                                  setUploadingGcashProof(false);
+                                  e.target.value = '';
+                                }
+                              }}
+                            />
+                          </label>
+                          {gcashProofUrl && (
+                            <img
+                              src={gcashProofUrl}
+                              alt="GCash Proof"
+                              style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover', border: '1px solid #93c5fd' }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Order Summary */}
                 <div style={{
