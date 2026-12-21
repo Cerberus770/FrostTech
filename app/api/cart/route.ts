@@ -192,11 +192,11 @@ export async function POST(request: NextRequest) {
 
     if (user) {
       try {
-        const existingRows: any[] = await prisma.$queryRawUnsafe(
+        const existingRows = await prisma.$queryRawUnsafe<any[]>(
           `SELECT id, "notice3Days" FROM cart_items WHERE "userId" = $1 AND "productId" = $2 LIMIT 1`,
           userId,
           productId
-        ).catch(() => []);
+        ).catch(() => [] as any[]);
         const alreadyNotified = Boolean(existingRows?.[0]?.notice3Days);
         shouldSendAutoNoticeSms = !alreadyNotified;
 
