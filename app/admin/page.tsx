@@ -5118,7 +5118,7 @@ export default function AdminDashboard() {
                             <tbody>
                               {filteredCartHolds.length === 0 ? (
                                 <tr>
-                                  <td colSpan={7} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                                  <td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
                                     {searchQuery.trim()
                                       ? `No active cart holds found matching "${searchQuery}".`
                                       : 'No active cart holds recorded. All store stock is currently in the general inventory.'}
@@ -8127,6 +8127,7 @@ export default function AdminDashboard() {
                           <th style={{ padding: '0.9rem 1rem' }}>Technician</th>
                           <th style={{ padding: '0.9rem 1rem' }}>Amount</th>
                           <th style={{ padding: '0.9rem 1rem' }}>Status</th>
+                          <th style={{ padding: '0.9rem 1rem', textAlign: 'right' }}>Receipt</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -8155,6 +8156,43 @@ export default function AdminDashboard() {
                                     <span style={{ background: '#dcfce7', color: '#16a34a', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700 }}>
                                       {inv.status}
                                     </span>
+                                  </td>
+                                  <td style={{ padding: '0.8rem 1rem', textAlign: 'right' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openAdminReceipt({
+                                          referenceNo: inv.invoiceNo,
+                                          date: inv.createdAt
+                                            ? new Date(inv.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                                            : undefined,
+                                          customerName: inv.customerName,
+                                          customerPhone: inv.customerPhone,
+                                          location: inv.customerLocation || inv.location,
+                                          paymentMethod: inv.paymentMethod || 'Cash',
+                                          status: inv.status,
+                                          item: `${inv.serviceType} — ${inv.acUnit}`,
+                                          serviceType: inv.serviceType,
+                                          amount: inv.amount,
+                                          technician: inv.technicianName,
+                                        })
+                                      }
+                                      style={{
+                                        background: '#e0f2fe',
+                                        color: '#0369a1',
+                                        border: '1px solid #bae6fd',
+                                        borderRadius: '8px',
+                                        padding: '5px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                      }}
+                                    >
+                                      <i className="fa-solid fa-receipt"></i> View Receipt
+                                    </button>
                                   </td>
                                 </tr>
                               ));
