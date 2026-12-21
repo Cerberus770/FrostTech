@@ -1223,7 +1223,7 @@ export default function TechnicianDashboard() {
       </header>
 
       {/* MAIN CONTAINER: SIDEBAR + CONTENT */}
-      <div className="tech-layout-container" style={{ display: 'flex', minHeight: 'calc(100vh - 72px)', alignItems: 'stretch' }}>
+      <div className="tech-layout-container" style={{ display: 'flex', alignItems: 'stretch' }}>
 
         {/* SIDEBAR NAVIGATION */}
         <div className="tech-sidebar-wrap" style={{ background: '#ffffff', borderRight: '1px solid #e2e8f0', flexShrink: 0 }}>
@@ -1464,36 +1464,11 @@ export default function TechnicianDashboard() {
                 </span>
               )}
             </button>
-
-            {/* Bottom Shift Info Card */}
-            <div
-              title="Today's Shift: 08:00 AM - 05:00 PM"
-              style={{
-                marginTop: 'auto',
-                background: '#f0f9ff',
-                padding: isTechSidebarCollapsed ? '0.65rem' : '0.9rem 1rem',
-                borderRadius: '12px',
-                border: '1px solid #bae6fd',
-                fontSize: '0.8rem',
-                textAlign: isTechSidebarCollapsed ? 'center' : 'left',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: isTechSidebarCollapsed ? 'center' : 'flex-start', gap: '0.5rem', color: '#052e80', fontWeight: 700, marginBottom: isTechSidebarCollapsed ? 0 : '0.35rem' }}>
-                <i className="fa-regular fa-clock"></i>
-                {!isTechSidebarCollapsed && <span>Today&apos;s Shift</span>}
-              </div>
-              {!isTechSidebarCollapsed && (
-                <>
-                  <p style={{ margin: 0, color: '#0f172a', fontWeight: 600 }}>08:00 AM - 05:00 PM</p>
-                  <p style={{ margin: '0.2rem 0 0', color: '#16a34a', fontWeight: 700 }}>Active Dispatch Sync</p>
-                </>
-              )}
-            </div>
           </aside>
         </div>
 
         {/* CONTENT AREA */}
-        <main className="tech-main-content" style={{ flex: 1, padding: '2rem', minWidth: 0 }}>
+        <main className="tech-main-content" style={{ flex: 1, padding: '1.5rem 2rem', minWidth: 0 }}>
 
           {/* ======================================================== */}
           {/* TAB 1: DASHBOARD (Tech Stats + Monthly Calendar) */}
