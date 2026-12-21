@@ -239,16 +239,25 @@ export async function POST(request: NextRequest) {
     try {
       user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true },
+        select: { id: true, firstName: true, phone: true },
       });
     } catch (dbErr) {
       console.warn('User lookup DB error (e.g. cloud DB offline):', dbErr);
     }
 
     let savedItem: any = null;
+    let shouldSendAutoNoticeSms = false;
 
     if (user) {
       try {
+        const existingRows: any[] = await prisma.$queryRawUnsafe(
+          `SELECT id, "notice3Days" FROM cart_items WHERE "userId" = $1 AND "productId" = $2 LIMIT 1`,
+          userId,
+          productId
+        ).catch(() => []);
+        const alreadyNotified = Boolean(existingRows?.[0]?.notice3Days);
+        shouldSendAutoNoticeSms = !alreadyNotified;
+
         savedItem = await prisma.cartItem.upsert({
           where: { userId_productId: { userId, productId } },
           update: {
@@ -265,17 +274,45 @@ export async function POST(request: NextRequest) {
             createdAt: new Date(),
           },
         });
+
+        await prisma.$executeRawUnsafe(
+          `UPDATE cart_items
+           SET "notice3Days" = true,
+               "notice3DaysAt" = COALESCE("notice3DaysAt", NOW())
+           WHERE id = $1`,
+          savedItem.id
+        ).catch(() => {});
+
+        savedItem = {
+          ...savedItem,
+          notice3Days: true,
+          notice3DaysAt: savedItem.notice3DaysAt || new Date(),
+        };
       } catch (upsertErr) {
         console.warn('Upsert fallback to raw SQL:', upsertErr);
         const cartId = 'cm' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
         await prisma.$executeRawUnsafe(`
-          INSERT INTO cart_items (id, "userId", "productId", name, price, image, quantity, "createdAt", "updatedAt", "notice3Days")
-          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW(), false)
+          INSERT INTO cart_items (id, "userId", "productId", name, price, image, quantity, "createdAt", "updatedAt", "notice3Days", "notice3DaysAt")
+          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW(), true, NOW())
           ON CONFLICT ("userId", "productId")
-          DO UPDATE SET quantity = cart_items.quantity + $7, "updatedAt" = NOW()
+          DO UPDATE SET
+            quantity = cart_items.quantity + $7,
+            "updatedAt" = NOW(),
+            "notice3Days" = true,
+            "notice3DaysAt" = COALESCE(cart_items."notice3DaysAt", NOW())
         `, cartId, userId, productId, name, Number(price), image || '/hero-bg.png', addQty).catch(() => {});
 
-        savedItem = { id: cartId, userId, productId, name, price, image, quantity: addQty };
+        shouldSendAutoNoticeSms = true;
+        savedItem = { id: cartId, userId, productId, name, price, image, quantity: addQty, notice3Days: true, notice3DaysAt: new Date() };
+      }
+
+      if (shouldSendAutoNoticeSms && user.phone) {
+        try {
+          const msg = `Hi ${user.firstName || 'Customer'}! Your reserved aircon (${name}) in your FrostTech cart has an active 3-Day Notice. Please proceed to checkout within 3 days, otherwise the unit will be released back to store stock. Thank you!`;
+          await sendPhilSMS(user.phone, msg);
+        } catch (smsErr) {
+          console.error('Auto cart 3-day notice SMS error:', smsErr);
+        }
       }
     } else {
       // User doesn't exist in DB (e.g., guest session or local session on Vercel)
