@@ -156,20 +156,6 @@ export default function LoginPage() {
             FrostTech
           </span>
         </Link>
-
-        <form
-          className="search-bar"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const input = e.currentTarget.querySelector('input') as HTMLInputElement;
-            if (input?.value.trim()) {
-              router.push(`/?q=${encodeURIComponent(input.value.trim())}`);
-            }
-          }}
-        >
-          <input type="text" placeholder="Search for air conditioners, brands..." />
-          <button type="submit"><i className="fa-solid fa-magnifying-glass"></i></button>
-        </form>
       </header>
 
       <section className="login-section">
