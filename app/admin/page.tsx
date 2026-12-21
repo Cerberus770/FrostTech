@@ -303,6 +303,7 @@ export default function AdminDashboard() {
   const [isSendingInstallmentSms, setIsSendingInstallmentSms] = useState(false);
   const [recordingPaymentMethod, setRecordingPaymentMethod] = useState<'Cash' | 'GCash' | 'Bank Transfer'>('GCash');
   const [recordingPaymentRef, setRecordingPaymentRef] = useState<string>('');
+  const [uploadingProofSlot, setUploadingProofSlot] = useState<1 | 2 | null>(null);
   const [installmentMonitoringPage, setInstallmentMonitoringPage] = useState(1);
   const [installmentMonitoringTermFilter, setInstallmentMonitoringTermFilter] = useState<'ALL' | '6' | '12' | '24'>('ALL');
   const [installmentMonitoringBalanceFilter, setInstallmentMonitoringBalanceFilter] = useState<'ALL' | 'ACTIVE' | 'PAID'>('ALL');
@@ -13213,75 +13214,106 @@ export default function AdminDashboard() {
 
               {/* Paired Photo URLs & Quick Select */}
               <div style={{ marginTop: '4px', marginBottom: '14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
                     <i className="fa-solid fa-camera-retro" style={{ color: '#0284c7', marginRight: '6px' }}></i>
                     Installation Photos (Paired Set)
                   </label>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>2 Photos (Indoor &amp; Outdoor / Angles)</span>
+                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Upload 2 Photos (Indoor &amp; Outdoor / Angles)</span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '3px' }}>Photo 1 (Primary/Indoor)</label>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <input
-                        type="text"
-                        value={proofPhotoUrl}
-                        onChange={(e) => setProofPhotoUrl(e.target.value)}
-                        placeholder="/installed-ac/midea1.jpg"
-                        style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', outline: 'none' }}
-                      />
-                      <div style={{ width: '36px', height: '36px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #cbd5e1', background: '#0f172a', flexShrink: 0 }}>
-                        <img src={proofPhotoUrl} alt="P1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e: any) => { e.currentTarget.src = '/hero-bg.png'; }} />
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '5px' }}>Photo 1 (Primary/Indoor)</label>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <label
+                        style={{
+                          flex: 1,
+                          padding: '8px 10px',
+                          borderRadius: '8px',
+                          border: '1.5px dashed #94a3b8',
+                          background: '#ffffff',
+                          color: '#0369a1',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: uploadingProofSlot === 1 ? 'wait' : 'pointer',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <i className={`fa-solid ${uploadingProofSlot === 1 ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'}`} style={{ marginRight: '6px' }}></i>
+                        {uploadingProofSlot === 1 ? 'Uploading...' : 'Add Photo 1'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingProofSlot === 1}
+                          style={{ display: 'none' }}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setUploadingProofSlot(1);
+                            try {
+                              const url = await compressAndUploadImage(file, 'proofs');
+                              setProofPhotoUrl(url);
+                            } catch (err: any) {
+                              showAlert({ title: 'Upload Failed', message: err?.message || 'Could not upload Photo 1.', type: 'error' });
+                            } finally {
+                              setUploadingProofSlot(null);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                      </label>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #cbd5e1', background: '#0f172a', flexShrink: 0 }}>
+                        <img src={proofPhotoUrl || '/hero-bg.png'} alt="P1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e: any) => { e.currentTarget.src = '/hero-bg.png'; }} />
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '3px' }}>Photo 2 (Paired/Outdoor)</label>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <input
-                        type="text"
-                        value={proofPhotoUrl2}
-                        onChange={(e) => setProofPhotoUrl2(e.target.value)}
-                        placeholder="/installed-ac/midea2.jpg"
-                        style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', outline: 'none' }}
-                      />
-                      <div style={{ width: '36px', height: '36px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #cbd5e1', background: '#0f172a', flexShrink: 0 }}>
-                        <img src={proofPhotoUrl2} alt="P2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e: any) => { e.currentTarget.src = '/hero-bg.png'; }} />
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '5px' }}>Photo 2 (Paired/Outdoor)</label>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <label
+                        style={{
+                          flex: 1,
+                          padding: '8px 10px',
+                          borderRadius: '8px',
+                          border: '1.5px dashed #94a3b8',
+                          background: '#ffffff',
+                          color: '#0369a1',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: uploadingProofSlot === 2 ? 'wait' : 'pointer',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <i className={`fa-solid ${uploadingProofSlot === 2 ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'}`} style={{ marginRight: '6px' }}></i>
+                        {uploadingProofSlot === 2 ? 'Uploading...' : 'Add Photo 2'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingProofSlot === 2}
+                          style={{ display: 'none' }}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setUploadingProofSlot(2);
+                            try {
+                              const url = await compressAndUploadImage(file, 'proofs');
+                              setProofPhotoUrl2(url);
+                            } catch (err: any) {
+                              showAlert({ title: 'Upload Failed', message: err?.message || 'Could not upload Photo 2.', type: 'error' });
+                            } finally {
+                              setUploadingProofSlot(null);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                      </label>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #cbd5e1', background: '#0f172a', flexShrink: 0 }}>
+                        <img src={proofPhotoUrl2 || '/hero-bg.png'} alt="P2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e: any) => { e.currentTarget.src = '/hero-bg.png'; }} />
                       </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Quick Paired Presets */}
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>Quick Pairs:</span>
-                  {[
-                    { label: 'Pair: Installed Midea (1 & 2)', p1: '/installed-ac/midea1.jpg', p2: '/installed-ac/midea2.jpg' },
-                    { label: 'Pair: Installed Matrix (1 & 2)', p1: '/installed-ac/Matrix1.jpg', p2: '/installed-ac/matrix2.jpg' },
-                    { label: 'Pair: Carrier Inverter', p1: '/products/carrier.jpg', p2: '/products/carrier1.jpg' },
-                    { label: 'Pair: TCL Split Inverter', p1: '/products/TCL1.webp', p2: '/products/TCL2.webp' },
-                  ].map((pair) => (
-                    <button
-                      key={pair.label}
-                      type="button"
-                      onClick={() => { setProofPhotoUrl(pair.p1); setProofPhotoUrl2(pair.p2); }}
-                      style={{
-                        padding: '3px 8px',
-                        borderRadius: '4px',
-                        border: (proofPhotoUrl === pair.p1 && proofPhotoUrl2 === pair.p2) ? '1px solid #0284c7' : '1px solid #cbd5e1',
-                        background: (proofPhotoUrl === pair.p1 && proofPhotoUrl2 === pair.p2) ? '#e0f2fe' : '#ffffff',
-                        color: (proofPhotoUrl === pair.p1 && proofPhotoUrl2 === pair.p2) ? '#0369a1' : '#334155',
-                        fontSize: '0.72rem',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {pair.label}
-                    </button>
-                  ))}
                 </div>
               </div>
 
