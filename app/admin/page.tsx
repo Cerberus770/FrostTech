@@ -2983,6 +2983,67 @@ export default function AdminDashboard() {
     handleOpenScheduleInstallmentModal(inst);
   };
 
+  const handleReturnInstallmentUnit = async (inst: Installment) => {
+    const confirmed = await confirm({
+      title: 'Return / Repossess AC Unit',
+      message: `Mark ${inst.item} for ${inst.name} (${inst.appId}) as returned/repossessed?\n\nThis will close the installment ledger, stop remaining monthly payments, and restore 1 unit back to Inventory.`,
+      confirmText: 'Confirm Return',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      const meta = parseInstallmentMeta(inst.issue);
+      const updatedIssue = JSON.stringify({
+        ...meta,
+        returned: true,
+        returnedAt: new Date().toISOString(),
+      });
+
+      const res = await fetch('/api/installments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: inst.id,
+          status: 'REJECTED',
+          issue: updatedIssue,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Failed to mark installment as returned');
+
+      // Restore 1 unit back to matching inventory item if found
+      const instItemLower = (inst.item || '').toLowerCase();
+      const matchedInv = inventory.find((inv) => {
+        const full = `${inv.brand || ''} ${inv.model || ''}`.trim().toLowerCase();
+        return full && (instItemLower.includes(full) || full.includes(instItemLower) || instItemLower.includes((inv.model || '').toLowerCase()));
+      });
+
+      if (matchedInv) {
+        const invRes = await fetch('/api/inventory', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: matchedInv.id, stock: matchedInv.stock + 1 }),
+        });
+        if (invRes.ok) {
+          setInventory((prev) => prev.map((i) => (i.id === matchedInv.id ? { ...i, stock: i.stock + 1 } : i)));
+        }
+      }
+
+      setInstallments((prev) =>
+        prev.map((i) => (i.id === inst.id ? { ...i, status: 'REJECTED', issue: updatedIssue } : i))
+      );
+      showAlert({
+        title: 'Unit Returned',
+        message: `${inst.item} (${inst.appId}) has been marked as returned${matchedInv ? ' and 1 unit was restored to Inventory' : ''}.`,
+        type: 'success',
+      });
+    } catch (err) {
+      console.error(err);
+      showAlert({ title: 'Error', message: 'Failed to process unit return. Please try again.', type: 'error' });
+    }
+  };
+
   // ==========================================
   // INSTALLMENT PROOFS ACTIONS
   // ==========================================
@@ -6460,6 +6521,29 @@ export default function AdminDashboard() {
                                         </button>
                                       );
                                     })()}
+
+                                    {!fin.isFullyPaid && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleReturnInstallmentUnit(inst)}
+                                        style={{
+                                          padding: '6px 10px',
+                                          borderRadius: '8px',
+                                          background: '#fef2f2',
+                                          color: '#dc2626',
+                                          border: '1px solid #fecaca',
+                                          fontWeight: 700,
+                                          fontSize: '0.78rem',
+                                          cursor: 'pointer',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '4px',
+                                        }}
+                                        title="Mark AC as returned/repossessed and restore to inventory"
+                                      >
+                                        <i className="fa-solid fa-rotate-left"></i> Return AC
+                                      </button>
+                                    )}
 
                                     {/* Send Reminder SMS */}
                                     <button
