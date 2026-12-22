@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
       const addr = addresses.find((a) => a.userId === c.userId);
       const ord = orders.find((o) => o.userId === c.userId);
       const customerLocation = addr
-        ? addr.lat != null && addr.lng != null
+        ? addr.lat != null && addr.lng != null && !addr.fullAddress.includes('| COORDS:')
           ? `${addr.fullAddress} | COORDS:${addr.lat},${addr.lng}`
           : addr.fullAddress
         : ord?.location || '';
