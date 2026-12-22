@@ -105,7 +105,7 @@ export default function CartPage() {
       fetch('/api/favorites')
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => { if (Array.isArray(data)) setFavorites(data); })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, []);
 
@@ -146,7 +146,7 @@ export default function CartPage() {
           image: newItem.image,
           quantity: 1,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     }
   };
 
@@ -1336,15 +1336,16 @@ export default function CartPage() {
       </main>\n      {/* ========== CHECKOUT MODAL ========== */}
       {showCheckoutModal && (
         <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+          position: 'fixed', inset: 0,
           background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '1rem',
+          zIndex: 9999, padding: '1rem', boxSizing: 'border-box',
         }} onClick={() => setShowCheckoutModal(false)}>
           <div onClick={e => e.stopPropagation()} style={{
             background: 'var(--bg-card)', border: '1px solid rgba(255,255,255,0.08)',
             borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: '560px',
             maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.5)',
+            margin: '0 auto', boxSizing: 'border-box',
           }}>
             {/* Modal Header */}
             <div style={{
@@ -1398,7 +1399,7 @@ export default function CartPage() {
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 {savedAddresses.length > 0 && (
-                  <div style={{ gridColumn: '1 / -1', marginBottom: '0.5rem', background: 'rgba(0,155,213,0.06)', padding: '0.75rem', borderRadius: '8px', border: '1px solid rgba(0,155,213,0.2)' }}>
+                  <div style={{ gridColumn: '1 / -1', minWidth: 0, marginBottom: '0.5rem', background: 'rgba(0,155,213,0.06)', padding: '0.75rem', borderRadius: '8px', border: '1px solid rgba(0,155,213,0.2)' }}>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '0.35rem' }}>
                       <i className="fa-solid fa-bookmark" style={{ marginRight: '6px' }}></i> Choose from Saved Address Book
                     </label>
@@ -1409,24 +1410,33 @@ export default function CartPage() {
                         setSelectedAddressId(id);
                         const found = savedAddresses.find(a => a.id === id);
                         if (found) {
-                          setCheckoutAddress(found.fullAddress);
+                          const rawAddr = String(found.fullAddress || '');
+                          const cleaned = rawAddr.replace(/\s*\|\s*COORDS:[^|]*/gi, '').trim();
+                          setCheckoutAddress(cleaned);
                           if (found.phone) setCheckoutPhone(found.phone);
                           if (found.lat && found.lng) {
                             setDeliveryCoords({ lat: found.lat, lng: found.lng });
+                          } else {
+                            const m = rawAddr.match(/COORDS:\s*([-\d.]+)\s*,\s*([-\d.]+)/i);
+                            if (m) setDeliveryCoords({ lat: parseFloat(m[1]), lng: parseFloat(m[2]) });
                           }
                         }
                       }}
                       style={{
-                        width: '100%', padding: '0.65rem 0.85rem', border: '1px solid var(--border-color)', borderRadius: '6px',
-                        fontSize: '0.88rem', fontFamily: 'inherit', background: 'var(--bg-card)', color: 'var(--text-dark)', fontWeight: 600
+                        width: '100%', maxWidth: '100%', padding: '0.65rem 0.85rem', border: '1px solid var(--border-color)', borderRadius: '6px',
+                        fontSize: '0.88rem', fontFamily: 'inherit', background: 'var(--bg-card)', color: 'var(--text-dark)', fontWeight: 600,
+                        overflow: 'hidden', textOverflow: 'ellipsis',
                       }}
                     >
                       <option value="">-- Or enter / search address manually below --</option>
-                      {savedAddresses.map(addr => (
-                        <option key={addr.id} value={addr.id}>
-                          {addr.label}: {addr.fullAddress} {addr.isDefault ? '(Default)' : ''}
-                        </option>
-                      ))}
+                      {savedAddresses.map(addr => {
+                        const cleanFull = String(addr.fullAddress || '').replace(/\s*\|\s*COORDS:[^|]*/gi, '').trim();
+                        return (
+                          <option key={addr.id} value={addr.id}>
+                            {addr.label}: {cleanFull} {addr.isDefault ? '(Default)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 )}
