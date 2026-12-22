@@ -906,6 +906,123 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleDownloadInvoicesPdf = () => {
+    try {
+      const invoicesToPrint = filteredInvoices;
+      if (invoicesToPrint.length === 0) {
+        showAlert({ title: 'No Invoices', message: 'There are no service invoices to export.', type: 'warning' });
+        return;
+      }
+      const totalRevenue = invoicesToPrint.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      // Top branding banner
+      doc.setFillColor(5, 46, 128);
+      doc.rect(0, 0, pageWidth, 60, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(18);
+      doc.setFont('helvetica', 'bold');
+      doc.text('FROSTTECH AIR CONDITIONING SERVICES', 40, 28);
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text('OFFICIAL SERVICE INVOICES REPORT', 40, 44);
+
+      const todayStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      doc.setTextColor(71, 85, 105);
+      doc.setFontSize(9);
+      doc.text(`Generated: ${todayStr}`, 40, 78);
+      doc.text(`Total Invoices: ${invoicesToPrint.length}`, 260, 78);
+
+      // Summary boxes
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(40, 90, 220, 42, 6, 6, 'F');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(100, 116, 139);
+      doc.text('TOTAL SERVICE INVOICES', 50, 106);
+      doc.setFontSize(14);
+      doc.setTextColor(5, 46, 128);
+      doc.text(`${invoicesToPrint.length.toLocaleString()} Invoices`, 50, 124);
+
+      doc.setFillColor(240, 253, 244);
+      doc.roundedRect(280, 90, 280, 42, 6, 6, 'F');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(22, 101, 52);
+      doc.text('TOTAL INVOICE REVENUE (PHP)', 290, 106);
+      doc.setFontSize(14);
+      doc.setTextColor(21, 128, 61);
+      doc.text(`PHP ${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 290, 124);
+
+      const tableData = invoicesToPrint.map((inv, idx) => [
+        String(idx + 1),
+        inv.invoiceNo || 'N/A',
+        inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A',
+        inv.customerName || 'N/A',
+        inv.serviceType || 'N/A',
+        inv.acUnit || 'N/A',
+        inv.technicianName || 'Unassigned',
+        inv.paymentMethod || 'Cash',
+        `PHP ${Number(inv.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+        inv.status || 'Paid',
+      ]);
+
+      autoTable(doc, {
+        startY: 144,
+        head: [['#', 'Invoice #', 'Date', 'Customer', 'Service Type', 'AC Unit', 'Technician', 'Payment', 'Amount', 'Status']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [5, 46, 128],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8,
+          halign: 'left',
+        },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 4,
+          textColor: [30, 41, 59],
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 24 },
+          1: { fontStyle: 'bold', cellWidth: 72 },
+          2: { cellWidth: 65 },
+          3: { cellWidth: 100 },
+          4: { cellWidth: 85 },
+          5: { cellWidth: 110 },
+          6: { cellWidth: 90 },
+          7: { cellWidth: 60 },
+          8: { halign: 'right', fontStyle: 'bold', textColor: [2, 132, 199], cellWidth: 75 },
+          9: { halign: 'center', cellWidth: 55 },
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        margin: { left: 40, right: 40 },
+        didDrawPage: (data) => {
+          const pageCount = doc.getNumberOfPages();
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Page ${data.pageNumber} of ${pageCount} | FrostTech Service Invoices`,
+            pageWidth / 2,
+            doc.internal.pageSize.getHeight() - 15,
+            { align: 'center' }
+          );
+        },
+      });
+
+      doc.save(`FrostTech_Service_Invoices_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+      showAlert({ title: 'Download Complete', message: 'Service invoices report PDF has been downloaded successfully to your device.', type: 'info' });
+    } catch (err) {
+      console.error('Failed to generate invoices PDF:', err);
+      showAlert({ title: 'PDF Error', message: 'Error generating service invoices PDF.', type: 'warning' });
+    }
+  };
+
   const handlePrintInventoryReport = () => {
     handleDownloadInventoryPdf();
   };
@@ -8199,6 +8316,26 @@ export default function AdminDashboard() {
                         Completed job invoices, customer payment receipts, and technician service records.
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadInvoicesPdf}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        background: '#0284c7',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '10px',
+                        padding: '0.55rem 1.1rem',
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 6px rgba(2, 132, 199, 0.2)',
+                      }}
+                    >
+                      <i className="fa-solid fa-file-pdf"></i> Download Invoice Report PDF
+                    </button>
                   </div>
 
                   <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
