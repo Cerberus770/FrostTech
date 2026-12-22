@@ -1847,9 +1847,18 @@ export default function AdminDashboard() {
   // POS ACTIONS (COMBINED PRODUCTS + DISCOUNT)
   // ==========================================
   const handleAddToPos = (item: InventoryItem) => {
+    if (item.stock <= 0) {
+      showAlert({ title: 'Out of Stock', message: `${item.brand} ${item.model} is out of stock and cannot be added.`, type: 'warning' });
+      return;
+    }
+    const existing = posCart.find((p) => p.id === item.id);
+    if (existing && existing.cartQty >= item.stock) {
+      showAlert({ title: 'Stock Limit Reached', message: `Only ${item.stock} unit(s) of ${item.brand} ${item.model} available in stock.`, type: 'warning' });
+      return;
+    }
     setPosCart((prev) => {
-      const existing = prev.find((p) => p.id === item.id);
-      if (existing) {
+      const found = prev.find((p) => p.id === item.id);
+      if (found) {
         return prev.map((p) => (p.id === item.id ? { ...p, cartQty: p.cartQty + 1 } : p));
       }
       return [...prev, { ...item, cartQty: 1 }];
@@ -4663,47 +4672,53 @@ export default function AdminDashboard() {
 
                   return (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
-                      {posItems.map((item) => (
-                        <div
-                          key={item.id}
-                          onClick={() => handleAddToPos(item)}
-                          style={{
-                            background: '#ffffff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: '12px',
-                            padding: '1rem',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#0284c7';
-                            e.currentTarget.style.transform = 'translateY(-2px)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = '#e2e8f0';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                          }}
-                        >
-                          <img
-                            src={item.image || '/hero-bg.png'}
-                            alt={item.model}
-                            style={{ width: '100%', height: '110px', objectFit: 'contain', background: '#f8fafc', borderRadius: '8px', marginBottom: '0.5rem' }}
-                          />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>{item.brand}</span>
-                          <h4 style={{ margin: '2px 0 4px', fontSize: '0.92rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {item.model}
-                          </h4>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>
-                              ₱{item.price.toLocaleString()}
-                            </span>
-                            <span style={{ fontSize: '0.72rem', color: item.stock > 0 ? '#16a34a' : '#dc2626' }}>
-                              {item.stock} left
-                            </span>
+                      {posItems.map((item) => {
+                        const isOutOfStock = item.stock <= 0;
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => handleAddToPos(item)}
+                            style={{
+                              background: isOutOfStock ? '#f1f5f9' : '#ffffff',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '12px',
+                              padding: '1rem',
+                              cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                              transition: 'all 0.2s',
+                              boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
+                              ...(isOutOfStock ? { filter: 'grayscale(100%)', opacity: 0.65 } : {}),
+                            }}
+                            onMouseEnter={(e) => {
+                              if (isOutOfStock) return;
+                              e.currentTarget.style.borderColor = '#0284c7';
+                              e.currentTarget.style.transform = 'translateY(-2px)';
+                            }}
+                            onMouseLeave={(e) => {
+                              if (isOutOfStock) return;
+                              e.currentTarget.style.borderColor = '#e2e8f0';
+                              e.currentTarget.style.transform = 'translateY(0)';
+                            }}
+                          >
+                            <img
+                              src={item.image || '/hero-bg.png'}
+                              alt={item.model}
+                              style={{ width: '100%', height: '110px', objectFit: 'contain', background: '#f8fafc', borderRadius: '8px', marginBottom: '0.5rem' }}
+                            />
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>{item.brand}</span>
+                            <h4 style={{ margin: '2px 0 4px', fontSize: '0.92rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {item.model}
+                            </h4>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>
+                                ₱{item.price.toLocaleString()}
+                              </span>
+                              <span style={{ fontSize: '0.72rem', fontWeight: isOutOfStock ? 700 : 500, color: isOutOfStock ? '#dc2626' : '#16a34a' }}>
+                                {isOutOfStock ? 'Out of Stock' : `${item.stock} left`}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   );
                 })()}
@@ -4773,6 +4788,18 @@ export default function AdminDashboard() {
                   <button
                     onClick={() => {
                       if (posCart.length === 0) return showAlert({ title: 'Empty', message: 'Cart is empty', type: 'warning' });
+                      const invalidItem = posCart.find((cartItem) => {
+                        const liveItem = inventory.find((inv) => inv.id === cartItem.id);
+                        const available = liveItem ? liveItem.stock : cartItem.stock;
+                        return available <= 0 || cartItem.cartQty > available;
+                      });
+                      if (invalidItem) {
+                        return showAlert({
+                          title: 'Insufficient Stock',
+                          message: `${invalidItem.brand} ${invalidItem.model} does not have enough stock to proceed.`,
+                          type: 'warning',
+                        });
+                      }
                       showAlert({ title: 'Receipt Generated', message: `Order of ₱${posFinalTotal.toLocaleString()} checked out successfully!` });
                       setPosCart([]);
                       setPosDiscountType('none');
