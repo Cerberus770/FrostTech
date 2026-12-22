@@ -932,13 +932,20 @@ export default function HomePage() {
               sortedProducts.map(item => {
                 const price = item.price;
                 const imgPlaceholder = item.image;
+                const totalStock = item.variants && item.variants.length > 0
+                  ? item.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
+                  : (typeof (item as any).stock === 'number' ? (item as any).stock : 10);
+                const isOutOfStock = totalStock <= 0;
 
                 return (
                   <div
                     key={item.id}
                     className="product-card"
                     onClick={() => router.push(`/product/${item.slug || item.id}`)}
-                    style={{ cursor: 'pointer' }}
+                    style={{
+                      cursor: 'pointer',
+                      ...(isOutOfStock ? { filter: 'grayscale(100%)', opacity: 0.65, background: '#f1f5f9' } : {}),
+                    }}
                   >
                     <div className="product-image-wrapper">
                       {item.badge && <span className="product-badge">{item.badge}</span>}
@@ -1001,20 +1008,28 @@ export default function HomePage() {
                         <span>{item.rating}</span>
                         <span className="sold-count">&bull; {item.sold} sold</span>
                       </div>
-                      {(() => {
-                        const totalStock = item.variants && item.variants.length > 0
-                          ? item.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
-                          : (typeof (item as any).stock === 'number' ? (item as any).stock : 10);
-                        if (totalStock > 5) return <div className="product-stock-status in-stock"><i className="fa-solid fa-circle-check"></i> In Stock</div>;
-                        if (totalStock > 0) return <div className="product-stock-status low-stock"><i className="fa-solid fa-triangle-exclamation"></i> Only {totalStock} left</div>;
-                        return <div className="product-stock-status out-of-stock"><i className="fa-solid fa-circle-xmark"></i> Out of Stock</div>;
-                      })()}
+                      {totalStock > 5 ? (
+                        <div className="product-stock-status in-stock"><i className="fa-solid fa-circle-check"></i> In Stock</div>
+                      ) : totalStock > 0 ? (
+                        <div className="product-stock-status low-stock"><i className="fa-solid fa-triangle-exclamation"></i> Only {totalStock} left</div>
+                      ) : (
+                        <div className="product-stock-status out-of-stock"><i className="fa-solid fa-circle-xmark"></i> Out of Stock</div>
+                      )}
                       <div className="product-actions" onClick={(e) => e.stopPropagation()}>
                         <Link href={`/product/${item.slug || item.id}`} className="btn btn-secondary">
                           <i className="fa-solid fa-eye"></i> Details
                         </Link>
-                        <button className="btn btn-buy" onClick={(e) => { e.stopPropagation(); addToCart(`${item.brand} ${item.name}`, price, item.brand, imgPlaceholder, item.id); }}>
-                          <i className="fa-solid fa-cart-plus"></i> Add to Cart
+                        <button
+                          className="btn btn-buy"
+                          disabled={isOutOfStock}
+                          style={isOutOfStock ? { background: '#cbd5e1', color: '#475569', borderColor: '#cbd5e1', cursor: 'not-allowed' } : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isOutOfStock) return;
+                            addToCart(`${item.brand} ${item.name}`, price, item.brand, imgPlaceholder, item.id);
+                          }}
+                        >
+                          <i className={isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-cart-plus'}></i> {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
                         </button>
                       </div>
                     </div>
