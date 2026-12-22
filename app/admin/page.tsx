@@ -304,6 +304,14 @@ export default function AdminDashboard() {
   const [recordingPaymentMethod, setRecordingPaymentMethod] = useState<'Cash' | 'GCash' | 'Bank Transfer'>('GCash');
   const [recordingPaymentRef, setRecordingPaymentRef] = useState<string>('');
   const [uploadingProofSlot, setUploadingProofSlot] = useState<1 | 2 | null>(null);
+  const [isGcashSettingsOpen, setIsGcashSettingsOpen] = useState(false);
+  const [gcashSettingsDraft, setGcashSettingsDraft] = useState({
+    gcashQrUrl: '/gcash-qr.svg',
+    gcashAccountName: 'FrostTech Cooling Solutions Co.',
+    gcashMobile: '0917-888-3767',
+  });
+  const [uploadingGcashQr, setUploadingGcashQr] = useState(false);
+  const [savingGcashSettings, setSavingGcashSettings] = useState(false);
   const [installmentMonitoringPage, setInstallmentMonitoringPage] = useState(1);
   const [installmentMonitoringTermFilter, setInstallmentMonitoringTermFilter] = useState<'ALL' | '6' | '12' | '24'>('ALL');
   const [installmentMonitoringBalanceFilter, setInstallmentMonitoringBalanceFilter] = useState<'ALL' | 'ACTIVE' | 'PAID'>('ALL');
@@ -587,6 +595,7 @@ export default function AdminDashboard() {
           })
           .catch(console.error);
         fetch('/api/orders').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setOrders(data); }).catch(console.error);
+        fetch('/api/payment-settings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((data) => { if (data?.gcashQrUrl) setGcashSettingsDraft({ gcashQrUrl: data.gcashQrUrl, gcashAccountName: data.gcashAccountName || 'FrostTech Cooling Solutions Co.', gcashMobile: data.gcashMobile || '0917-888-3767' }); }).catch(console.error);
         fetch('/api/installments').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallments(data); }).catch(console.error);
         fetch('/api/installment-proofs').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setInstallmentProofs(data); }).catch(console.error);
         fetch('/api/dispatch').then((r) => r.json()).then((data) => { if (Array.isArray(data)) setDispatch(data); }).catch(console.error);
@@ -4799,6 +4808,26 @@ export default function AdminDashboard() {
 
                 {/* Section Switcher: Customer Orders vs Customer Services (No 'All' button) */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsGcashSettingsOpen(true)}
+                    style={{
+                      background: '#eff6ff',
+                      color: '#0369a1',
+                      border: '1px solid #bae6fd',
+                      borderRadius: '10px',
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <i className="fa-solid fa-qrcode"></i>
+                    GCash QR Settings
+                  </button>
                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginRight: '4px' }}>
                     <i className="fa-solid fa-layer-group" style={{ color: '#0284c7' }}></i>
                     Section:
@@ -9841,6 +9870,134 @@ export default function AdminDashboard() {
         onClose={() => setIsAdminReceiptOpen(false)}
         receipt={adminReceiptData}
       />
+
+      {/* MODAL: GCASH PAYMENT QR SETTINGS */}
+      {isGcashSettingsOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <div style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '480px', padding: '1.5rem', boxShadow: '0 24px 48px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#052e80', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <i className="fa-solid fa-qrcode" style={{ color: '#0284c7' }}></i>
+                GCash Payment QR Settings
+              </h3>
+              <button type="button" onClick={() => setIsGcashSettingsOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#94a3b8' }}>&times;</button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem', background: '#f8fafc', padding: '0.9rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              <img
+                src={gcashSettingsDraft.gcashQrUrl || '/gcash-qr.svg'}
+                alt="Current GCash QR"
+                style={{ width: '110px', height: '110px', objectFit: 'contain', background: '#ffffff', borderRadius: '10px', border: '1px solid #cbd5e1', padding: '6px', flexShrink: 0 }}
+              />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>QR Code Image</div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1.5px dashed #0284c7', background: '#ffffff', color: '#0369a1', fontSize: '0.8rem', fontWeight: 700, cursor: uploadingGcashQr ? 'wait' : 'pointer' }}>
+                  <i className={`fa-solid ${uploadingGcashQr ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'}`}></i>
+                  {uploadingGcashQr ? 'Uploading...' : 'Upload New QR Image'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingGcashQr}
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingGcashQr(true);
+                      try {
+                        const url = await compressAndUploadImage(file, 'general');
+                        setGcashSettingsDraft((prev) => ({ ...prev, gcashQrUrl: url }));
+                      } catch (err: any) {
+                        showAlert({ title: 'Upload Failed', message: err?.message || 'Could not upload QR image.', type: 'error' });
+                      } finally {
+                        setUploadingGcashQr(false);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
+                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '6px' }}>
+                  Shown on Buy Now, Service Booking, and Installment payment screens.
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>GCash Account Name</label>
+                <input
+                  type="text"
+                  value={gcashSettingsDraft.gcashAccountName}
+                  onChange={(e) => setGcashSettingsDraft((prev) => ({ ...prev, gcashAccountName: e.target.value }))}
+                  style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>GCash Mobile Number</label>
+                <input
+                  type="text"
+                  value={gcashSettingsDraft.gcashMobile}
+                  onChange={(e) => setGcashSettingsDraft((prev) => ({ ...prev, gcashMobile: e.target.value }))}
+                  style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', color: '#0f172a' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setIsGcashSettingsOpen(false)}
+                style={{ padding: '0.55rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingGcashSettings || uploadingGcashQr}
+                onClick={async () => {
+                  setSavingGcashSettings(true);
+                  try {
+                    const res = await fetch('/api/payment-settings', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(gcashSettingsDraft),
+                    });
+                    if (res.ok) {
+                      const updated = await res.json();
+                      setGcashSettingsDraft({
+                        gcashQrUrl: updated.gcashQrUrl,
+                        gcashAccountName: updated.gcashAccountName,
+                        gcashMobile: updated.gcashMobile,
+                      });
+                      setIsGcashSettingsOpen(false);
+                      showAlert({ title: 'Saved', message: 'GCash QR code and account details updated across customer checkout and installment portals.', type: 'success' });
+                    } else {
+                      const err = await res.json().catch(() => ({}));
+                      showAlert({ title: 'Save Failed', message: err.error || 'Could not save GCash settings.', type: 'error' });
+                    }
+                  } finally {
+                    setSavingGcashSettings(false);
+                  }
+                }}
+                style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+              >
+                {savingGcashSettings ? 'Saving...' : 'Save GCash Settings'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: ADD PRODUCT (WITH 3-4 IMAGES, HP, SEPARATED MODEL & DESCRIPTION, AUTO BRAND NEW) */}
       {isAddProductModalOpen && (

@@ -35,6 +35,26 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
   const [gcashRefNo, setGcashRefNo] = useState('');
   const [gcashProofUrl, setGcashProofUrl] = useState('');
   const [uploadingGcashProof, setUploadingGcashProof] = useState(false);
+  const [gcashSettings, setGcashSettings] = useState({
+    gcashQrUrl: '/gcash-qr.svg',
+    gcashAccountName: 'FrostTech Cooling Solutions Co.',
+    gcashMobile: '0917-888-3767',
+  });
+
+  useEffect(() => {
+    fetch('/api/payment-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.gcashQrUrl) {
+          setGcashSettings({
+            gcashQrUrl: data.gcashQrUrl,
+            gcashAccountName: data.gcashAccountName || 'FrostTech Cooling Solutions Co.',
+            gcashMobile: data.gcashMobile || '0917-888-3767',
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [saveInfo, setSaveInfo] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState(1);
   const [checkoutForm, setCheckoutForm] = useState({
@@ -114,7 +134,7 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                   setIsFavorited(favs.some((f) => f.productId === dbProd.id));
                 }
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       })
@@ -1137,7 +1157,7 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                   }}>
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
                       <img
-                        src="/gcash-qr.svg"
+                        src={gcashSettings.gcashQrUrl}
                         alt="FrostTech GCash QR Code"
                         style={{
                           width: '130px',
@@ -1155,6 +1175,9 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                           <i className="fa-solid fa-qrcode" style={{ marginRight: '6px' }}></i>
                           Scan to Pay via GCash
                         </div>
+                        <p style={{ margin: '0 0 4px', fontSize: '0.78rem', color: '#334155', lineHeight: 1.4 }}>
+                          <strong>{gcashSettings.gcashAccountName}</strong> &bull; {gcashSettings.gcashMobile}
+                        </p>
                         <p style={{ margin: '0 0 6px', fontSize: '0.78rem', color: '#334155', lineHeight: 1.45 }}>
                           Amount to Pay: <strong style={{ color: '#052e80' }}>₱{(product.price * quantity).toLocaleString()}</strong>
                         </p>

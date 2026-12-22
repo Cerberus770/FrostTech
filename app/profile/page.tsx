@@ -107,6 +107,11 @@ export default function ProfilePage() {
   // Installment Amortization Reference State
   const [installmentRefInput, setInstallmentRefInput] = useState('');
   const [isSubmittingInstallmentRef, setIsSubmittingInstallmentRef] = useState(false);
+  const [gcashSettings, setGcashSettings] = useState({
+    gcashQrUrl: '/gcash-qr.svg',
+    gcashAccountName: 'FrostTech Cooling Solutions Co.',
+    gcashMobile: '0917-888-3767',
+  });
 
   // Edit AC Modal State
   const [editingAc, setEditingAc] = useState<any | null>(null);
@@ -312,6 +317,19 @@ export default function ProfilePage() {
     }
 
     const cancelled = false;
+    fetch('/api/payment-settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.gcashQrUrl) {
+          setGcashSettings({
+            gcashQrUrl: data.gcashQrUrl,
+            gcashAccountName: data.gcashAccountName || 'FrostTech Cooling Solutions Co.',
+            gcashMobile: data.gcashMobile || '0917-888-3767',
+          });
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/brands')
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
@@ -4695,7 +4713,7 @@ export default function ProfilePage() {
                         {/* GCash QR Code */}
                         <div style={{ textAlign: 'center', background: '#ffffff', padding: '0.75rem', borderRadius: '12px', border: '1px solid #cbd5e1', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
                           <img
-                            src="/gcash-qr.svg"
+                            src={gcashSettings.gcashQrUrl}
                             alt="FrostTech GCash QR Code"
                             style={{ width: '130px', height: '130px', objectFit: 'contain', display: 'block', margin: '0 auto' }}
                           />
@@ -4710,8 +4728,8 @@ export default function ProfilePage() {
                             Scan QR Code to Pay via GCash
                           </div>
                           <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: 1.5 }}>
-                            <strong>Account Name:</strong> FrostTech Cooling Solutions Co.<br />
-                            <strong>GCash Mobile:</strong> 0917-888-3767<br />
+                            <strong>Account Name:</strong> {gcashSettings.gcashAccountName}<br />
+                            <strong>GCash Mobile:</strong> {gcashSettings.gcashMobile}<br />
                             <strong>Amount to Transfer:</strong> <span style={{ color: '#0284c7', fontWeight: 800 }}>₱{monthlyAmt.toLocaleString()}</span>
                           </div>
                           <div style={{ marginTop: '0.65rem', padding: '0.6rem 0.85rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #bae6fd', fontSize: '0.8rem', color: '#0369a1', lineHeight: 1.4 }}>
@@ -4925,7 +4943,7 @@ export default function ProfilePage() {
               >
                 <div style={{ background: '#ffffff', padding: '6px', borderRadius: '10px', border: '1px solid #cbd5e1', flexShrink: 0, textAlign: 'center' }}>
                   <img
-                    src="/gcash-qr.svg"
+                    src={gcashSettings.gcashQrUrl}
                     alt="FrostTech GCash QR"
                     style={{ width: '105px', height: '105px', objectFit: 'contain', display: 'block' }}
                   />
@@ -4937,8 +4955,8 @@ export default function ProfilePage() {
                   <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#005ce6', marginBottom: '3px' }}>
                     GCash Express Payment
                   </div>
-                  <div><strong>Account Name:</strong> FrostTech Cooling Solutions Co.</div>
-                  <div><strong>GCash Mobile:</strong> 0917-888-3767</div>
+                  <div><strong>Account Name:</strong> {gcashSettings.gcashAccountName}</div>
+                  <div><strong>GCash Mobile:</strong> {gcashSettings.gcashMobile}</div>
                   <div style={{ marginTop: '5px', color: '#047857', fontWeight: 800, fontSize: '0.92rem' }}>
                     Amount Due: ₱{(
                       servicePaymentType === 'HALF'
