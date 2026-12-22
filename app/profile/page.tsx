@@ -9,6 +9,7 @@ import AddressAutocomplete from '@/components/AddressAutocomplete';
 import { useConfirmModal } from '@/components/ConfirmModal';
 import { products as fallbackProducts } from '@/lib/products';
 import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
+import AdvertisementCarousel from '@/components/AdvertisementCarousel';
 import { compressAndUploadImage } from '@/lib/upload-image';
 import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
@@ -1386,51 +1387,8 @@ export default function ProfilePage() {
                 </ul>
               </nav>
 
-              {/* Promotional Shopee-Style Banner */}
-              <section className="shopee-banner-section" style={{ padding: 0, marginBottom: '2rem', maxWidth: '100%' }}>
-                <div className="shopee-main-banner">
-                  <div className="main-banner-content">
-                    <span className="badge">FREE SHIPPING ARAW-ARAW</span>
-                    <h2>LESS GASTOS WHEN YOU<br />SHOP FROM HOME!</h2>
-                    <p>UNLI ₱249 MIN. SPEND • Free Standard Installation</p>
-                    <a href="#dashboard-products" className="btn" onClick={(e) => { e.preventDefault(); document.getElementById('dashboard-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
-                      Shop Now &rarr;
-                    </a>
-                  </div>
-                  <img src="/hero-bg.png" alt="Main AC Promo" className="main-banner-img" />
-
-                  {/* Carousel Dots */}
-                  <div className="carousel-dots">
-                    <span className="dot active"></span>
-                    <span className="dot"></span>
-                    <span className="dot"></span>
-                    <span className="dot"></span>
-                    <span className="dot"></span>
-                  </div>
-                </div>
-
-                <div className="shopee-side-banners">
-                  <div className="side-banner side-banner-top">
-                    <div className="side-banner-content">
-                      <h4><i className="fa-solid fa-shield-heart"></i> FrostCare Protect</h4>
-                      <p>EXTENDED WARRANTY FOR<br />CRITICAL BREAKDOWNS</p>
-                      <span className="small-text">Up to ₱50,000 coverage</span>
-                    </div>
-                    <img src="/service-bg.png" alt="FrostCare" className="side-banner-img" />
-                  </div>
-                  <div className="side-banner side-banner-bottom">
-                    <div className="side-banner-content">
-                      <h4><i className="fa-solid fa-building-columns"></i> Metrobank</h4>
-                      <p>EXTRA ₱1,500 OFF<br /><span className="highlight">EVERY FRIDAY</span></p>
-                      <div className="tags">
-                        <span><i className="fa-solid fa-truck"></i> Free Ship</span>
-                        <span><i className="fa-solid fa-tags"></i> Vouchers</span>
-                      </div>
-                    </div>
-                    <img src="/hero-bg.png" alt="Bank Promo" className="side-banner-img" />
-                  </div>
-                </div>
-              </section>
+              {/* Promotional 3-Poster Advertisement Carousel */}
+              <AdvertisementCarousel />
 
               {/* Main Products Section */}
               <section id="dashboard-products" className="store-layout" style={{ padding: 0 }}>
