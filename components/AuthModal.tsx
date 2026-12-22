@@ -69,9 +69,10 @@ export default function AuthModal({
     setMode(initialMode);
     setError('');
 
-    const clientId =
+    const rawClientId =
       process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
       '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
+    const clientId = rawClientId.trim().replace(/^["']|["']$/g, '').trim();
 
     const renderBtn = () => {
       if (window.google?.accounts?.id && googleBtnRef.current) {
@@ -79,6 +80,7 @@ export default function AuthModal({
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleGoogleResponse,
+          ux_mode: 'popup',
         });
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           theme: 'outline',
