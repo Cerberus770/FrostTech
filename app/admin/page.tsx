@@ -217,6 +217,7 @@ export default function AdminDashboard() {
   const [complaintTechDrafts, setComplaintTechDrafts] = useState<Record<string, string>>({});
   const [complaintDateDrafts, setComplaintDateDrafts] = useState<Record<string, string>>({});
   const [complaintEditingReply, setComplaintEditingReply] = useState<Record<string, boolean>>({});
+  const [complaintEditingAssign, setComplaintEditingAssign] = useState<Record<string, boolean>>({});
   const [complaintSavingId, setComplaintSavingId] = useState<string | null>(null);
 
   // Inventory Filters
@@ -10035,71 +10036,94 @@ export default function AdminDashboard() {
                             </div>
 
                             {/* Step 2: Assign Technician & Schedule Inspection Date */}
-                            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '0.7rem 0.85rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0369a1' }}>
-                                <i className="fa-solid fa-user-gear" style={{ marginRight: '6px' }}></i>
-                                Step 2 — Assign Tech &amp; Schedule:
-                              </span>
-                              <select
-                                value={complaintTechDrafts[c.id] ?? c.assignedTechId ?? ''}
-                                onChange={(e) => setComplaintTechDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                                style={{ padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff', minWidth: '190px' }}
-                              >
-                                <option value="">-- Select Technician --</option>
-                                {technicians.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.firstName} {t.lastName}{t.techRank ? ` (${t.techRank})` : ''}
-                                  </option>
-                                ))}
-                              </select>
-                              <input
-                                type="date"
-                                value={complaintDateDrafts[c.id] ?? c.scheduledDate ?? ''}
-                                onChange={(e) => setComplaintDateDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                                style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff' }}
-                              />
-                              <button
-                                type="button"
-                                disabled={complaintSavingId === c.id}
-                                onClick={async () => {
-                                  const techId = complaintTechDrafts[c.id] ?? c.assignedTechId ?? '';
-                                  const schedDate = complaintDateDrafts[c.id] ?? c.scheduledDate ?? '';
-                                  const techObj = technicians.find((t) => t.id === techId);
-                                  const techName = techObj ? `${techObj.firstName} ${techObj.lastName}`.trim() : '';
-                                  if (!techId && !schedDate) {
-                                    showAlert({ title: 'Select Details', message: 'Please choose a technician and/or inspection date.', type: 'warning' });
-                                    return;
-                                  }
-                                  setComplaintSavingId(c.id);
-                                  try {
-                                    const res = await fetch('/api/complaints', {
-                                      method: 'PATCH',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({
-                                        id: c.id,
-                                        assignedTechId: techId || null,
-                                        assignedTechName: techName || null,
-                                        scheduledDate: schedDate || null,
-                                        status: c.status === 'Pending' ? 'In Review' : c.status,
-                                      }),
-                                    });
-                                    if (res.ok) {
-                                      const updated = await res.json();
-                                      setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
-                                      showAlert({ title: 'Technician Assigned', message: `${techName || 'Technician'} scheduled for ${schedDate || 'inspection'}.`, type: 'success' });
-                                    } else {
-                                      const err = await res.json().catch(() => ({}));
-                                      showAlert({ title: 'Assignment Failed', message: err.error || 'Could not assign technician.', type: 'error' });
+                            {(c.assignedTechName || c.scheduledDate) && !complaintEditingAssign[c.id] ? (
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.65rem 0.85rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', fontSize: '0.84rem', color: '#166534' }}>
+                                  <span style={{ fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                    <i className="fa-solid fa-circle-check"></i> Assigned &amp; Scheduled:
+                                  </span>
+                                  {c.assignedTechName && <strong>{c.assignedTechName}</strong>}
+                                  {c.scheduledDate && <span>• Inspection Date: <strong>{c.scheduledDate}</strong></span>}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setComplaintEditingAssign((prev) => ({ ...prev, [c.id]: true }))}
+                                  style={{ padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #86efac', background: '#ffffff', color: '#166534', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                                >
+                                  Reassign / Reschedule
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '0.7rem 0.85rem' }}>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0369a1' }}>
+                                  <i className="fa-solid fa-user-gear" style={{ marginRight: '6px' }}></i>
+                                  Step 2 — Assign Tech &amp; Schedule:
+                                </span>
+                                <select
+                                  value={complaintTechDrafts[c.id] ?? c.assignedTechId ?? ''}
+                                  onChange={(e) => setComplaintTechDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                  style={{ padding: '0.45rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff', minWidth: '190px' }}
+                                >
+                                  <option value="">-- Select Technician --</option>
+                                  {technicians.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                      {t.firstName} {t.lastName}{t.techRank ? ` (${t.techRank})` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="date"
+                                  value={complaintDateDrafts[c.id] ?? c.scheduledDate ?? ''}
+                                  onChange={(e) => setComplaintDateDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                  style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.83rem', color: '#0f172a', background: '#ffffff' }}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={complaintSavingId === c.id}
+                                  onClick={async () => {
+                                    const techId = complaintTechDrafts[c.id] ?? c.assignedTechId ?? '';
+                                    const schedDate = complaintDateDrafts[c.id] ?? c.scheduledDate ?? '';
+                                    const techObj = technicians.find((t) => String(t.id) === String(techId));
+                                    const techName = techObj ? `${techObj.firstName} ${techObj.lastName}`.trim() : (c.assignedTechName || '');
+                                    if (!techId && !schedDate) {
+                                      showAlert({ title: 'Select Details', message: 'Please choose a technician and/or inspection date.', type: 'warning' });
+                                      return;
                                     }
-                                  } finally {
-                                    setComplaintSavingId(null);
-                                  }
-                                }}
-                                style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.83rem', cursor: 'pointer' }}
-                              >
-                                {complaintSavingId === c.id ? 'Saving...' : 'Assign & Schedule'}
-                              </button>
-                            </div>
+                                    setComplaintSavingId(c.id);
+                                    try {
+                                      const res = await fetch('/api/complaints', {
+                                        method: 'PATCH',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          id: c.id,
+                                          assignedTechId: techId || null,
+                                          assignedTechName: techName || null,
+                                          scheduledDate: schedDate || null,
+                                          status: c.status === 'Pending' ? 'In Review' : c.status,
+                                        }),
+                                      });
+                                      if (res.ok) {
+                                        const updated = await res.json();
+                                        setAdminComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                        setComplaintEditingAssign((prev) => ({ ...prev, [c.id]: false }));
+                                        showAlert({ title: 'Technician Assigned', message: `${techName || 'Technician'} scheduled for ${schedDate || 'inspection'}.`, type: 'success' });
+                                      } else {
+                                        const err = await res.json().catch(() => ({}));
+                                        showAlert({ title: 'Assignment Failed', message: err.error || 'Could not assign technician.', type: 'error' });
+                                      }
+                                    } catch (err) {
+                                      console.error('Complaint assign error:', err);
+                                      showAlert({ title: 'Assignment Failed', message: 'Network error while assigning technician. Please try again.', type: 'error' });
+                                    } finally {
+                                      setComplaintSavingId(null);
+                                    }
+                                  }}
+                                  style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', background: '#052e80', color: '#ffffff', fontWeight: 700, fontSize: '0.83rem', cursor: 'pointer' }}
+                                >
+                                  {complaintSavingId === c.id ? 'Saving...' : 'Assign & Schedule'}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
