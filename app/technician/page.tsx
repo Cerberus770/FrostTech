@@ -1884,7 +1884,11 @@ export default function TechnicianDashboard() {
                       const dNum = i + 1;
                       const dayJobs = getJobsForDay(dNum);
                       const isSelected = selectedDay === dNum;
-                      const isToday = new Date().getDate() === dNum && new Date().getMonth() === month && new Date().getFullYear() === year;
+                      const todayStart = new Date();
+                      todayStart.setHours(0, 0, 0, 0);
+                      const cellDate = new Date(year, month, dNum);
+                      const isPast = cellDate < todayStart;
+                      const isToday = cellDate.getTime() === todayStart.getTime();
 
                       return (
                         <div
@@ -1893,11 +1897,16 @@ export default function TechnicianDashboard() {
                           className="tech-calendar-cell"
                           style={{
                             height: '70px',
-                            background: isSelected ? '#d8e9fd' : isToday ? '#f0f9ff' : '#ffffff',
-                            border: isSelected ? '2px solid #052e80' : isToday ? '1px solid #38bdf8' : '1px solid #e2e8f0',
+                            background: isPast
+                              ? (isSelected ? '#e2e8f0' : '#f1f5f9')
+                              : (isSelected ? '#d8e9fd' : isToday ? '#f0f9ff' : '#ffffff'),
+                            border: isPast
+                              ? (isSelected ? '2px solid #64748b' : '1px solid #e2e8f0')
+                              : (isSelected ? '2px solid #052e80' : isToday ? '1px solid #38bdf8' : '1px solid #e2e8f0'),
                             borderRadius: '10px',
                             padding: '0.4rem',
                             cursor: 'pointer',
+                            opacity: isPast ? (isSelected ? 0.92 : 0.65) : 1,
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
@@ -1905,7 +1914,7 @@ export default function TechnicianDashboard() {
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span className="day-num" style={{ fontSize: '0.85rem', fontWeight: isToday ? 800 : 600, color: isToday ? '#052e80' : '#0f172a' }}>
+                            <span className="day-num" style={{ fontSize: '0.85rem', fontWeight: isToday ? 800 : 600, color: isPast ? '#64748b' : isToday ? '#052e80' : '#0f172a' }}>
                               {dNum}
                             </span>
                             {isToday && (
@@ -1917,7 +1926,7 @@ export default function TechnicianDashboard() {
                             <div style={{ marginTop: 'auto' }}>
                               <span style={{
                                 fontSize: '0.65rem',
-                                background: '#052e80',
+                                background: isPast ? '#64748b' : '#052e80',
                                 color: '#ffffff',
                                 padding: '2px 6px',
                                 borderRadius: '999px',
@@ -1951,6 +1960,9 @@ export default function TechnicianDashboard() {
                       {selectedDayJobsList.map((job: any) => {
                         const isDeliv = isAssignedTask(job);
                         const isPick = isPickupTask(job);
+                        const todayStart = new Date();
+                        todayStart.setHours(0, 0, 0, 0);
+                        const isPastDay = selectedDay !== null && new Date(year, month, selectedDay) < todayStart;
                         return (
                           <div key={job.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.85rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '4px' }}>
@@ -1997,7 +2009,7 @@ export default function TechnicianDashboard() {
                               >
                                 View Details & Map
                               </button>
-                              {!isDelivery(job) && (
+                              {!isDelivery(job) && !isPastDay && (
                                 job.status === 'MODIFICATION_PENDING' ? (
                                   <span
                                     style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '0.35rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700 }}
