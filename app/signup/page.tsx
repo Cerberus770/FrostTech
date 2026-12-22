@@ -23,18 +23,23 @@ export default function SignupPage() {
 
   // Initialize Google Sign-In
   useEffect(() => {
-    const clientId =
+    if (role !== 'CUSTOMER') return;
+
+    const rawClientId =
       process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
       '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      if (window.google && googleBtnRef.current) {
+    const clientId = rawClientId.trim().replace(/^["']|["']$/g, '').trim();
+
+    let rendered = false;
+    const initGoogleButton = () => {
+      if (rendered) return;
+      if (window.google?.accounts?.id && googleBtnRef.current) {
+        rendered = true;
+        googleBtnRef.current.innerHTML = '';
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleGoogleResponse,
+          ux_mode: 'popup',
         });
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           theme: 'outline',
@@ -46,12 +51,34 @@ export default function SignupPage() {
         });
       }
     };
-    document.head.appendChild(script);
+
+    if (window.google?.accounts?.id) {
+      initGoogleButton();
+      return;
+    }
+
+    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]') as HTMLScriptElement | null;
+    const script = existingScript || document.createElement('script');
+    if (!existingScript) {
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    script.addEventListener('load', initGoogleButton);
+    const poll = window.setInterval(() => {
+      if (window.google?.accounts?.id) {
+        initGoogleButton();
+        window.clearInterval(poll);
+      }
+    }, 150);
+
     return () => {
-      const s = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-      if (s) s.remove();
+      script.removeEventListener('load', initGoogleButton);
+      window.clearInterval(poll);
     };
-  }, []);
+  }, [role]);
 
   const handleGoogleResponse = async (response: { credential: string }) => {
     setLoading(true);

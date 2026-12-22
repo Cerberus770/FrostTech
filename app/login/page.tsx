@@ -40,12 +40,16 @@ export default function LoginPage() {
 
   // Initialize Google Sign-In
   useEffect(() => {
-    const clientId =
+    const rawClientId =
       process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
       '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
+    const clientId = rawClientId.trim().replace(/^["']|["']$/g, '').trim();
 
+    let rendered = false;
     const initGoogleButton = () => {
+      if (rendered) return;
       if (window.google?.accounts?.id && googleBtnRef.current) {
+        rendered = true;
         googleBtnRef.current.innerHTML = '';
         window.google.accounts.id.initialize({
           client_id: clientId,
@@ -69,20 +73,25 @@ export default function LoginPage() {
     }
 
     const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]') as HTMLScriptElement | null;
-    if (existingScript) {
-      existingScript.addEventListener('load', initGoogleButton);
-      return () => existingScript.removeEventListener('load', initGoogleButton);
+    const script = existingScript || document.createElement('script');
+    if (!existingScript) {
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
     }
 
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
     script.addEventListener('load', initGoogleButton);
-    document.head.appendChild(script);
+    const poll = window.setInterval(() => {
+      if (window.google?.accounts?.id) {
+        initGoogleButton();
+        window.clearInterval(poll);
+      }
+    }, 150);
 
     return () => {
       script.removeEventListener('load', initGoogleButton);
+      window.clearInterval(poll);
     };
   }, []);
 
