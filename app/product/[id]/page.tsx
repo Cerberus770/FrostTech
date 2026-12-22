@@ -227,7 +227,21 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
     return Boolean(loggedIn && userId && userId !== 'guest' && isCust);
   };
 
+  const getProductStock = () => {
+    if (!product) return 0;
+    const vars = (product as any).variants;
+    if (vars && vars.length > 0) {
+      return vars.reduce((sum: number, v: any) => sum + (v.stock || 0), 0);
+    }
+    return typeof (product as any).stock === 'number' ? (product as any).stock : 10;
+  };
+  const isOutOfStock = getProductStock() <= 0;
+
   const handleAddToCart = async () => {
+    if (isOutOfStock) {
+      alert('This product is currently out of stock.');
+      return;
+    }
     // 1. Force registration if guest (not authenticated as customer)
     if (!isCustomerAuth()) {
       setPendingAction('cart');
@@ -291,6 +305,10 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
   };
 
   const handleBuyNow = () => {
+    if (isOutOfStock) {
+      alert('This product is currently out of stock.');
+      return;
+    }
     if (!isCustomerAuth()) {
       setPendingAction('buy');
       setShowAuthModal(true);
@@ -831,11 +849,32 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                 </button>
               </div>
 
-              <button className="btn btn-buy" style={{ flex: 1, padding: '0.75rem' }} onClick={handleAddToCart}>
-                <i className="fa-solid fa-cart-plus" style={{ marginRight: '6px' }}></i> Add to Cart
+              <button
+                className="btn btn-buy"
+                disabled={isOutOfStock}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  ...(isOutOfStock ? { background: '#cbd5e1', color: '#475569', borderColor: '#cbd5e1', cursor: 'not-allowed' } : {}),
+                }}
+                onClick={handleAddToCart}
+              >
+                <i className={isOutOfStock ? 'fa-solid fa-ban' : 'fa-solid fa-cart-plus'} style={{ marginRight: '6px' }}></i>
+                {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
               </button>
-              <button className="btn" style={{ flex: 1, padding: '0.75rem', background: 'var(--accent-red)' }} onClick={handleBuyNow}>
-                Buy Now
+              <button
+                className="btn"
+                disabled={isOutOfStock}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  background: isOutOfStock ? '#cbd5e1' : 'var(--accent-red)',
+                  color: isOutOfStock ? '#475569' : undefined,
+                  cursor: isOutOfStock ? 'not-allowed' : undefined,
+                }}
+                onClick={handleBuyNow}
+              >
+                {isOutOfStock ? 'Unavailable' : 'Buy Now'}
               </button>
               <button
                 type="button"
