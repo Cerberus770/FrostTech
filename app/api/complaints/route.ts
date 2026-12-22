@@ -68,7 +68,38 @@ export async function GET(request: NextRequest) {
               ORDER BY "createdAt" DESC
             `;
 
-    return NextResponse.json(complaints);
+    const userIds = Array.from(new Set(complaints.map((c) => c.userId).filter(Boolean)));
+    const [addresses, orders] = userIds.length
+      ? await Promise.all([
+          prisma.address.findMany({
+            where: { userId: { in: userIds } },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+          }),
+          prisma.order.findMany({
+            where: { userId: { in: userIds } },
+            orderBy: { createdAt: 'desc' },
+            select: { userId: true, location: true },
+          }),
+        ])
+      : [[], []];
+
+    const enrichedComplaints = complaints.map((c) => {
+      const addr = addresses.find((a) => a.userId === c.userId);
+      const ord = orders.find((o) => o.userId === c.userId);
+      const customerLocation = addr
+        ? addr.lat != null && addr.lng != null
+          ? `${addr.fullAddress} | COORDS:${addr.lat},${addr.lng}`
+          : addr.fullAddress
+        : ord?.location || '';
+      const customerPhone = addr?.phone || '';
+      return {
+        ...c,
+        customerLocation,
+        customerPhone,
+      };
+    });
+
+    return NextResponse.json(enrichedComplaints);
   } catch (error) {
     console.error('Complaints fetch error:', error);
     return NextResponse.json({ error: 'Failed to fetch complaints' }, { status: 500 });

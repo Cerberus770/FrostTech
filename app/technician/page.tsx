@@ -2295,13 +2295,38 @@ export default function TechnicianDashboard() {
                         )}
                         <div style={{ fontWeight: 700, color: '#0f172a' }}>{c.subject}</div>
                         <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                        {c.customerLocation && (
+                          <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                            <i className="fa-solid fa-location-dot" style={{ color: '#ef4444', marginRight: '5px' }}></i>
+                            {c.customerLocation.split('| COORDS:')[0].trim()}
+                          </div>
+                        )}
                         {c.imageUrl && (
                           <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
                             <img src={c.imageUrl} alt={c.complaintNo} style={{ maxHeight: '140px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }} />
                           </a>
                         )}
-                        {c.status !== 'Resolved' && (
-                          <div style={{ marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedJob({
+                                id: c.id,
+                                name: c.customerName,
+                                phone: c.customerPhone || '',
+                                item: c.subject || `Complaint ${c.complaintNo}`,
+                                type: `Complaint (${c.category})`,
+                                location: c.customerLocation || 'Philippines',
+                                status: c.status,
+                                scheduledDate: c.scheduledDate || '',
+                              } as any);
+                              setShowClientModal(true);
+                            }}
+                            style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid #bae6fd', background: '#eff6ff', color: '#0369a1', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                          >
+                            <i className="fa-solid fa-map-location-dot"></i> Pinpoint Map
+                          </button>
+                          {c.status !== 'Resolved' && (
                             <button
                               type="button"
                               onClick={async () => {
@@ -2312,15 +2337,15 @@ export default function TechnicianDashboard() {
                                 });
                                 if (res.ok) {
                                   const updated = await res.json();
-                                  setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                  setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? { ...item, ...updated } : item)));
                                 }
                               }}
                               style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
                             >
                               Mark Resolved
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2905,12 +2930,37 @@ export default function TechnicianDashboard() {
                       )}
                       <div style={{ fontWeight: 700, color: '#0f172a' }}>{c.subject}</div>
                       <p style={{ margin: 0, fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>{c.message}</p>
+                      {c.customerLocation && (
+                        <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                          <i className="fa-solid fa-location-dot" style={{ color: '#ef4444', marginRight: '5px' }}></i>
+                          {c.customerLocation.split('| COORDS:')[0].trim()}
+                        </div>
+                      )}
                       {c.imageUrl && (
                         <a href={c.imageUrl} target="_blank" rel="noopener noreferrer">
                           <img src={c.imageUrl} alt={c.complaintNo} style={{ maxHeight: '150px', borderRadius: '8px', border: '1px solid #cbd5e1', objectFit: 'cover' }} />
                         </a>
                       )}
-                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedJob({
+                              id: c.id,
+                              name: c.customerName,
+                              phone: c.customerPhone || '',
+                              item: c.subject || `Complaint ${c.complaintNo}`,
+                              type: `Complaint (${c.category})`,
+                              location: c.customerLocation || 'Philippines',
+                              status: c.status,
+                              scheduledDate: c.scheduledDate || '',
+                            } as any);
+                            setShowClientModal(true);
+                          }}
+                          style={{ flex: 1, padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1px solid #bae6fd', background: '#eff6ff', color: '#0369a1', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                        >
+                          <i className="fa-solid fa-map-location-dot"></i> Pinpoint Map
+                        </button>
                         {c.status !== 'Resolved' && (
                           <button
                             type="button"
@@ -2922,7 +2972,7 @@ export default function TechnicianDashboard() {
                               });
                               if (res.ok) {
                                 const updated = await res.json();
-                                setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? updated : item)));
+                                setAssignedComplaints((prev) => prev.map((item) => (item.id === c.id ? { ...item, ...updated } : item)));
                               }
                             }}
                             style={{ flex: 1, padding: '0.5rem 0.85rem', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
@@ -3563,7 +3613,7 @@ export default function TechnicianDashboard() {
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Customer</div>
                   <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>{selectedJob.name}</div>
                   <div style={{ fontSize: '0.85rem', color: '#052e80', marginTop: '4px' }}>
-                    <i className="fa-solid fa-phone" style={{ marginRight: '6px' }}></i> +63 9XX XXX XXXX
+                    <i className="fa-solid fa-phone" style={{ marginRight: '6px' }}></i> {(selectedJob as any).phone || '+63 9XX XXX XXXX'}
                   </div>
                 </div>
 
