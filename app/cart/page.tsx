@@ -1517,7 +1517,7 @@ export default function CartPage() {
                 <i className="fa-solid fa-wallet" style={{ color: 'var(--primary)', fontSize: '0.85rem' }}></i> Payment Method
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.25rem' }}>
-                {['Cash on Delivery', 'Credit Card', 'GCash / E-Wallet', 'Installment'].map(method => (
+                {['Cash on Delivery', 'GCash / E-Wallet', 'Installment'].map(method => (
                   <label key={method} style={{
                     display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem',
                     border: `1.5px solid ${checkoutPayment === method ? 'var(--primary)' : 'var(--border-color)'}`,
@@ -1528,14 +1528,12 @@ export default function CartPage() {
                     <div style={{ flex: 1 }}>
                       <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-dark)' }}>{method}</span>
                       {method === 'Cash on Delivery' && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', margin: '0.15rem 0 0' }}>Pay when your unit arrives</p>}
-                      {method === 'Credit Card' && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', margin: '0.15rem 0 0' }}>Visa, Mastercard, JCB</p>}
                       {method === 'GCash / E-Wallet' && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', margin: '0.15rem 0 0' }}>GCash, Maya, GrabPay</p>}
                       {method === 'Installment' && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', margin: '0.15rem 0 0' }}>6, 12, or 24 months — approval required</p>}
                     </div>
                     <i className={`fa-solid ${method === 'Cash on Delivery' ? 'fa-money-bill-wave' :
-                      method === 'Credit Card' ? 'fa-credit-card' :
-                        method === 'GCash / E-Wallet' ? 'fa-mobile-screen-button' :
-                          'fa-calendar-check'
+                      method === 'GCash / E-Wallet' ? 'fa-mobile-screen-button' :
+                        'fa-calendar-check'
                       }`} style={{ color: checkoutPayment === method ? 'var(--primary)' : 'var(--text-light)', fontSize: '1.1rem' }}></i>
                   </label>
                 ))}
