@@ -872,12 +872,15 @@ export default function TechnicianDashboard() {
     return 1000;
   };
 
+  const TECH_COMPENSATION_RATE = 0.2;
+
   const getCiIncome = (_ciItem?: any): number => {
-    return 500; // Standard ₱500 CI inspection honorarium/payout
+    return 500; // Standard ₱500 CI inspection base value
   };
 
   const deliveryIncomeList = deliveryTasks.map(t => {
     const isCompleted = t.status === 'COMPLETED' || t.status === 'Delivered';
+    const grossAmount = getJobIncome(t);
     return {
       id: t.id,
       refNo: t.dispatchNo || t.id,
@@ -889,13 +892,15 @@ export default function TechnicianDashboard() {
       date: t.scheduledDate || 'Assigned',
       status: t.status,
       isCompleted,
-      amount: getJobIncome(t),
+      grossAmount,
+      amount: Math.round(grossAmount * TECH_COMPENSATION_RATE * 100) / 100,
       hasInvoice: invoices.some(inv => (inv.dispatchId && inv.dispatchId === t.id) || (inv.dispatchNo && inv.dispatchNo === t.dispatchNo)),
     };
   });
 
   const serviceIncomeList = allServiceJobs.map(s => {
     const isCompleted = s.status === 'COMPLETED' || s.status === 'Completed';
+    const grossAmount = getJobIncome(s);
     return {
       id: s.id,
       refNo: s.dispatchNo || s.id,
@@ -907,7 +912,8 @@ export default function TechnicianDashboard() {
       date: s.scheduledDate || 'Assigned',
       status: s.status,
       isCompleted,
-      amount: getJobIncome(s),
+      grossAmount,
+      amount: Math.round(grossAmount * TECH_COMPENSATION_RATE * 100) / 100,
       hasInvoice: invoices.some(inv => (inv.dispatchId && inv.dispatchId === s.id) || (inv.dispatchNo && inv.dispatchNo === s.dispatchNo)),
     };
   });
@@ -915,6 +921,7 @@ export default function TechnicianDashboard() {
   const ciIncomeList = activeCiItems.map(c => {
     const meta = parseCiMeta(c.issue);
     const isVerified = Boolean(meta.ciVerified);
+    const grossAmount = getCiIncome(c);
     return {
       id: c.id,
       refNo: c.appId || c.id,
@@ -926,7 +933,8 @@ export default function TechnicianDashboard() {
       date: c.date || 'Assigned',
       status: isVerified ? 'Verified & Cleared' : 'Pending CI',
       isCompleted: isVerified,
-      amount: getCiIncome(c),
+      grossAmount,
+      amount: Math.round(grossAmount * TECH_COMPENSATION_RATE * 100) / 100,
       hasInvoice: false,
     };
   });
@@ -2892,7 +2900,7 @@ export default function TechnicianDashboard() {
                     Technician Earnings & Task Compensation
                   </h2>
                   <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.3rem 0 0' }}>
-                    Itemized pay ledger computed from all jobs, AC installations, service tasks, and CI field investigations assigned by admin.
+                    Itemized pay ledger computed at <strong>20% technician compensation</strong> per task or service assigned by admin.
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -3152,6 +3160,9 @@ export default function TechnicianDashboard() {
                                 <div style={{ fontSize: '1rem', fontWeight: 800, color: item.isCompleted ? '#15803d' : '#0f172a' }}>
                                   ₱{item.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </div>
+                                <span style={{ fontSize: '0.68rem', color: '#64748b', display: 'block' }}>
+                                  20% of ₱{item.grossAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
                                 {item.hasInvoice && (
                                   <span style={{ fontSize: '0.65rem', color: '#0284c7', fontWeight: 700, display: 'block' }}>
                                     Custom Invoiced
