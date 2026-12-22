@@ -155,6 +155,7 @@ export default function TechnicianDashboard() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [earningsFilter, setEarningsFilter] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'DELIVERY' | 'SERVICE' | 'CI'>('ALL');
   const [earningsSearch, setEarningsSearch] = useState('');
+  const [earningsMonth, setEarningsMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
 
   // CI Filter & Inspection States
   const [ciSearchQuery, setCiSearchQuery] = useState('');
@@ -874,6 +875,20 @@ export default function TechnicianDashboard() {
 
   const TECH_COMPENSATION_RATE = 0.2;
 
+  const extractMonthKey = (raw?: string | null): string => {
+    if (!raw) return '';
+    const str = String(raw).trim();
+    const isoMatch = str.match(/^(\d{4}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+    return '';
+  };
+
   const getCiIncome = (_ciItem?: any): number => {
     return 500; // Standard ₱500 CI inspection base value
   };
@@ -890,6 +905,7 @@ export default function TechnicianDashboard() {
       category: 'Delivery' as const,
       serviceType: t.type || 'Delivery & Installation',
       date: t.scheduledDate || 'Assigned',
+      monthKey: extractMonthKey(t.scheduledDate || (t as any).createdAt),
       status: t.status,
       isCompleted,
       grossAmount,
@@ -910,6 +926,7 @@ export default function TechnicianDashboard() {
       category: (s.source === 'maintenance' ? 'Maintenance' : 'Service') as 'Service' | 'Maintenance',
       serviceType: s.type || 'Service',
       date: s.scheduledDate || 'Assigned',
+      monthKey: extractMonthKey(s.scheduledDate || (s as any).createdAt),
       status: s.status,
       isCompleted,
       grossAmount,
@@ -931,6 +948,7 @@ export default function TechnicianDashboard() {
       category: 'CI' as const,
       serviceType: 'Credit Investigation & Background Check',
       date: c.date || 'Assigned',
+      monthKey: extractMonthKey(c.date || (c as any).createdAt),
       status: isVerified ? 'Verified & Cleared' : 'Pending CI',
       isCompleted: isVerified,
       grossAmount,
@@ -939,7 +957,10 @@ export default function TechnicianDashboard() {
     };
   });
 
-  const allIncomeEntries = [...deliveryIncomeList, ...serviceIncomeList, ...ciIncomeList];
+  const allIncomeEntriesRaw = [...deliveryIncomeList, ...serviceIncomeList, ...ciIncomeList];
+  const allIncomeEntries = earningsMonth === 'ALL'
+    ? allIncomeEntriesRaw
+    : allIncomeEntriesRaw.filter(entry => entry.monthKey === earningsMonth);
 
   const totalCompletedIncome = allIncomeEntries
     .filter(item => item.isCompleted)
@@ -1642,6 +1663,36 @@ export default function TechnicianDashboard() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <input
+                      type="month"
+                      value={earningsMonth === 'ALL' ? '' : earningsMonth}
+                      onChange={(e) => setEarningsMonth(e.target.value || 'ALL')}
+                      style={{
+                        padding: '0.45rem 0.65rem',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        background: '#ffffff',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEarningsMonth(earningsMonth === 'ALL' ? new Date().toISOString().slice(0, 7) : 'ALL')}
+                      style={{
+                        background: earningsMonth === 'ALL' ? '#052e80' : '#f1f5f9',
+                        color: earningsMonth === 'ALL' ? '#ffffff' : '#334155',
+                        border: '1px solid #cbd5e1',
+                        padding: '0.45rem 0.8rem',
+                        borderRadius: '8px',
+                        fontWeight: 600,
+                        fontSize: '0.8rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {earningsMonth === 'ALL' ? 'Showing All Months' : 'All Months'}
+                    </button>
                     <button
                       onClick={() => window.print()}
                       style={{ background: '#f8fafc', color: '#334155', border: '1px solid #cbd5e1', padding: '0.5rem 0.9rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -1656,52 +1707,52 @@ export default function TechnicianDashboard() {
                   <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8' }}>🚚 AC Deliveries</span>
-                      <span style={{ fontSize: '0.72rem', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>₱2,000 / unit</span>
+                      <span style={{ fontSize: '0.72rem', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>20% / unit</span>
                     </div>
                     <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
-                      ₱{deliveryIncomeList.filter(d => d.isCompleted).reduce((s, d) => s + d.amount, 0).toLocaleString()}
+                      ₱{allIncomeEntries.filter(d => d.category === 'Delivery' && d.isCompleted).reduce((s, d) => s + d.amount, 0).toLocaleString()}
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                      {deliveryIncomeList.filter(d => d.isCompleted).length} delivered ({deliveryIncomeList.length} total)
+                      {allIncomeEntries.filter(d => d.category === 'Delivery' && d.isCompleted).length} delivered ({allIncomeEntries.filter(d => d.category === 'Delivery').length} total)
                     </span>
                   </div>
 
                   <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#052e80' }}>🔧 Repair Services</span>
-                      <span style={{ fontSize: '0.72rem', background: '#d8e9fd', color: '#052e80', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>₱1,200 / job</span>
+                      <span style={{ fontSize: '0.72rem', background: '#d8e9fd', color: '#052e80', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>20% / job</span>
                     </div>
                     <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
-                      ₱{serviceIncomeList.filter(s => s.isCompleted && s.serviceType.toLowerCase().includes('repair')).reduce((s, d) => s + d.amount, 0).toLocaleString()}
+                      ₱{allIncomeEntries.filter(s => (s.category === 'Service' || s.category === 'Maintenance') && s.isCompleted && s.serviceType.toLowerCase().includes('repair')).reduce((s, d) => s + d.amount, 0).toLocaleString()}
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                      {serviceIncomeList.filter(s => s.isCompleted && s.serviceType.toLowerCase().includes('repair')).length} repairs completed
+                      {allIncomeEntries.filter(s => (s.category === 'Service' || s.category === 'Maintenance') && s.isCompleted && s.serviceType.toLowerCase().includes('repair')).length} repairs completed
                     </span>
                   </div>
 
                   <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#047857' }}>❄️ Cleaning Services</span>
-                      <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>₱800 / job</span>
+                      <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>20% / job</span>
                     </div>
                     <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
-                      ₱{serviceIncomeList.filter(s => s.isCompleted && !s.serviceType.toLowerCase().includes('repair')).reduce((s, d) => s + d.amount, 0).toLocaleString()}
+                      ₱{allIncomeEntries.filter(s => (s.category === 'Service' || s.category === 'Maintenance') && s.isCompleted && !s.serviceType.toLowerCase().includes('repair')).reduce((s, d) => s + d.amount, 0).toLocaleString()}
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                      {serviceIncomeList.filter(s => s.isCompleted && !s.serviceType.toLowerCase().includes('repair')).length} cleanings completed
+                      {allIncomeEntries.filter(s => (s.category === 'Service' || s.category === 'Maintenance') && s.isCompleted && !s.serviceType.toLowerCase().includes('repair')).length} cleanings completed
                     </span>
                   </div>
 
                   <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b45309' }}>📋 CI Investigations</span>
-                      <span style={{ fontSize: '0.72rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>₱500 / clearance</span>
+                      <span style={{ fontSize: '0.72rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>20% / clearance</span>
                     </div>
                     <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginTop: '0.35rem' }}>
-                      ₱{ciIncomeList.filter(c => c.isCompleted).reduce((s, d) => s + d.amount, 0).toLocaleString()}
+                      ₱{allIncomeEntries.filter(c => c.category === 'CI' && c.isCompleted).reduce((s, d) => s + d.amount, 0).toLocaleString()}
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                      {ciIncomeList.filter(c => c.isCompleted).length} verified ({ciIncomeList.length} assigned)
+                      {allIncomeEntries.filter(c => c.category === 'CI' && c.isCompleted).length} verified ({allIncomeEntries.filter(c => c.category === 'CI').length} assigned)
                     </span>
                   </div>
                 </div>
@@ -2915,7 +2966,37 @@ export default function TechnicianDashboard() {
                     Itemized pay ledger computed at <strong>20% technician compensation</strong> per task or service assigned by admin.
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="month"
+                    value={earningsMonth === 'ALL' ? '' : earningsMonth}
+                    onChange={(e) => setEarningsMonth(e.target.value || 'ALL')}
+                    style={{
+                      padding: '0.45rem 0.65rem',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      color: '#0f172a',
+                      background: '#ffffff',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setEarningsMonth(earningsMonth === 'ALL' ? new Date().toISOString().slice(0, 7) : 'ALL')}
+                    style={{
+                      background: earningsMonth === 'ALL' ? '#052e80' : '#f1f5f9',
+                      color: earningsMonth === 'ALL' ? '#ffffff' : '#334155',
+                      border: '1px solid #cbd5e1',
+                      padding: '0.45rem 0.8rem',
+                      borderRadius: '8px',
+                      fontWeight: 600,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {earningsMonth === 'ALL' ? 'Showing All Months' : 'All Months'}
+                  </button>
                   <button
                     onClick={() => window.print()}
                     style={{
