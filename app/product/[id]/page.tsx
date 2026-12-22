@@ -10,6 +10,7 @@ import AuthModal from '@/components/AuthModal';
 import { products } from '@/lib/products';
 import { Product, CartItem } from '@/lib/types';
 import { compressAndUploadImage } from '@/lib/upload-image';
+import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
 export default function ProductDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
@@ -1258,6 +1259,71 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                             />
                           )}
                         </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Installment Application Form Download */}
+                {paymentMode === 'installment' && (
+                  <div style={{
+                    padding: '1rem 1.15rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: '#eff6ff',
+                    border: '1.5px solid #93c5fd',
+                    marginBottom: '1.25rem',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                      <i className="fa-solid fa-file-pdf" style={{ color: '#052e80', fontSize: '1.2rem', marginTop: '2px' }}></i>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.9rem', marginBottom: '4px' }}>
+                          Installment Application Form (Annex A)
+                        </div>
+                        <p style={{ margin: '0 0 0.75rem', fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+                          Download your auto-filled installment application &amp; contract PDF (15% downpayment: <strong>₱{Math.round(product.price * quantity * 0.15).toLocaleString()}</strong>) and submit it along with a valid government-issued ID.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const totalAmt = product.price * quantity;
+                            const downpayment = Math.round(totalAmt * 0.15);
+                            const fullName =
+                              `${checkoutForm.firstName} ${checkoutForm.lastName}`.trim() ||
+                              (typeof window !== 'undefined' ? sessionStorage.getItem('userName') || '' : '') ||
+                              'Customer';
+                            const fullAddress = [checkoutForm.address, checkoutForm.barangay, checkoutForm.city, checkoutForm.region]
+                              .filter(Boolean)
+                              .join(', ');
+                            generateInstallmentApplicationPdf({
+                              fullName,
+                              address: fullAddress || undefined,
+                              phone: checkoutForm.contact || undefined,
+                              email: typeof window !== 'undefined' ? sessionStorage.getItem('userEmail') || undefined : undefined,
+                              acUnit: `${product.brand} ${product.name} (x${quantity})`,
+                              capacity: (product as any).horsepower || undefined,
+                              totalContractPrice: totalAmt,
+                              downpayment,
+                              term: 6,
+                              startDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                            });
+                          }}
+                          style={{
+                            padding: '0.55rem 1rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#052e80',
+                            color: '#ffffff',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <i className="fa-solid fa-download"></i>
+                          Download Application Form (PDF)
+                        </button>
                       </div>
                     </div>
                   </div>
