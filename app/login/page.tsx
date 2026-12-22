@@ -40,7 +40,9 @@ export default function LoginPage() {
 
   // Initialize Google Sign-In
   useEffect(() => {
-    const clientId = '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
+    const clientId =
+      process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+      '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
 
     // Load the Google Identity Services script
     const script = document.createElement('script');

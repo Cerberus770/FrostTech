@@ -30,13 +30,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No email found in Google token' }, { status: 400 });
     }
 
-    // Verify the token's audience matches our client ID
+    // Verify the token's audience matches one of our configured Google client IDs
     const cleanEnv = (v?: string) => v?.trim().replace(/^["']|["']$/g, '').trim();
-    const clientId =
-      cleanEnv(process.env.GOOGLE_CLIENT_ID) ||
-      cleanEnv(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) ||
-      '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com';
-    if (payload.aud !== clientId) {
+    const allowedClientIds = new Set(
+      [
+        cleanEnv(process.env.GOOGLE_CLIENT_ID),
+        cleanEnv(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID),
+        '1037203276384-91thq0li7fl7n49hljrf3dte0ickuv04.apps.googleusercontent.com',
+      ].filter(Boolean)
+    );
+    if (!allowedClientIds.has(payload.aud)) {
       return NextResponse.json({ error: 'Token audience mismatch' }, { status: 401 });
     }
 
