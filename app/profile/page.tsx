@@ -2345,36 +2345,6 @@ export default function ProfilePage() {
                   <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
                     Choose Service:
                   </label>
-                  <select
-                    value={selectedService}
-                    onChange={(e) => setSelectedService(e.target.value)}
-                    style={{
-                      padding: '0.65rem 1rem',
-                      borderRadius: '10px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      outline: 'none',
-                    }}
-                  >
-                    {servicePrices.length > 0 ? (
-                      servicePrices.map((sp) => (
-                        <option key={sp.id}>{`${sp.name} (₱${Number(sp.price).toLocaleString()})`}</option>
-                      ))
-                    ) : (
-                      <>
-                        <option>Regular Cleaning (₱900)</option>
-                        <option>Deep Chemical Cleaning (₱1,500)</option>
-                        <option>AC Diagnostic &amp; Repair (₱1,200)</option>
-                        <option>AC Relocation &amp; Re-installation (₱2,500)</option>
-                        <option>Routine Maintenance Inspection (₱800)</option>
-                        <option>Freon Recharge / Gas Top-up (₱1,800)</option>
-                      </>
-                    )}
-                  </select>
-
                   <button
                     onClick={handleRequestServiceForSelected}
                     style={{
