@@ -11,6 +11,7 @@ import { products } from '@/lib/products';
 import { Product, CartItem } from '@/lib/types';
 import { compressAndUploadImage } from '@/lib/upload-image';
 import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
+import { calculateDeliveryFee } from '@/lib/delivery';
 
 export default function ProductDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
@@ -393,9 +394,14 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
       if (!res.ok) throw new Error('Failed to submit');
 
       setShowBuyModal(false);
+      const buyDeliveryFee = calculateDeliveryFee({
+        address: `${checkoutForm.address} ${checkoutForm.barangay}`,
+        city: checkoutForm.city,
+        coords: checkoutForm.lat && checkoutForm.lng ? { lat: checkoutForm.lat, lng: checkoutForm.lng } : null,
+      }).fee;
       alert(paymentMode === 'installment'
         ? `Thank you! Your installment application has been submitted.\nPlease visit our store to complete the requirements.`
-        : `Thank you! Your order has been placed.\nPayment: ${paymentLabels[paymentMode]}\nTotal: ₱${((product?.price || 0) * quantity).toLocaleString()}`);
+        : `Thank you! Your order has been placed.\nPayment: ${paymentLabels[paymentMode]}\nTotal: ₱${((product?.price || 0) * quantity + buyDeliveryFee).toLocaleString()}`);
       router.push('/');
     } catch (err) {
       console.error('Submission failed:', err);
@@ -1382,10 +1388,26 @@ export default function ProductDetailsPage({ params }: { params: Promise<{ id: s
                     <span style={{ color: 'var(--text-light)' }}>Contact</span>
                     <span>{checkoutForm.contact}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)', marginTop: '0.5rem' }}>
-                    <span style={{ fontWeight: 700 }}>Total</span>
-                    <span style={{ fontWeight: 800, color: 'var(--accent-red)', fontSize: '1.1rem' }}>₱{(product.price * quantity).toLocaleString()}</span>
-                  </div>
+                  {(() => {
+                    const deliveryInfo = calculateDeliveryFee({
+                      address: `${checkoutForm.address} ${checkoutForm.barangay}`,
+                      city: checkoutForm.city,
+                      coords: checkoutForm.lat && checkoutForm.lng ? { lat: checkoutForm.lat, lng: checkoutForm.lng } : null,
+                    });
+                    const grandTotal = product.price * quantity + deliveryInfo.fee;
+                    return (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem', color: deliveryInfo.isWithinJasaan ? '#16a34a' : '#b45309', fontWeight: 600 }}>
+                          <span>Delivery ({deliveryInfo.label})</span>
+                          <span>{deliveryInfo.fee === 0 ? 'Free' : `₱${deliveryInfo.fee.toLocaleString()}`}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)', marginTop: '0.5rem' }}>
+                          <span style={{ fontWeight: 700 }}>Total</span>
+                          <span style={{ fontWeight: 800, color: 'var(--accent-red)', fontSize: '1.1rem' }}>₱{grandTotal.toLocaleString()}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.75rem' }}>

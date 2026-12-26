@@ -12,6 +12,7 @@ import AddressAutocomplete from '@/components/AddressAutocomplete';
 import GoogleMap from '@/components/GoogleMap';
 import { compressAndUploadImage } from '@/lib/upload-image';
 import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
+import { calculateDeliveryFee } from '@/lib/delivery';
 
 function GeocodedMap({ address, onLocationSelect }: { address: string; onLocationSelect?: (coords: { lat: number; lng: number }) => void }) {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -444,6 +445,7 @@ export default function CartPage() {
     // Append coordinates if pinpoint was used
     const coordsString = deliveryCoords ? ` | COORDS:${deliveryCoords.lat},${deliveryCoords.lng}` : '';
     const finalLocation = `${checkoutAddress}${checkoutCity ? ', ' + checkoutCity : ''}${coordsString}`;
+    const deliveryFeeAmt = calculateDeliveryFee({ address: checkoutAddress, city: checkoutCity, coords: deliveryCoords }).fee;
 
     const isInstallment = checkoutPayment === 'Installment';
 
@@ -558,9 +560,9 @@ export default function CartPage() {
         status: isInstallment ? 'Pending Downpayment CI' : 'Processing Order',
         items: receiptItems.length > 0 ? receiptItems : [{ name: savedOrder.item || 'AC Unit', category: 'AC Unit', quantity: 1, price: selectedTotal }],
         subtotal: selectedTotal,
-        deliveryFee: 0,
+        deliveryFee: deliveryFeeAmt,
         installationFee: 0,
-        totalAmount: selectedTotal,
+        totalAmount: selectedTotal + deliveryFeeAmt,
         notes: checkoutNotes || 'FrostTech Official Purchase Order Receipt.',
       };
 
@@ -1638,10 +1640,23 @@ export default function CartPage() {
                   return null;
                 })()}
 
-                <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-dark)' }}>Total</span>
-                  <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', fontWeight: 800, color: 'var(--accent-red)' }}>₱{total.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                </div>
+                {(() => {
+                  const deliveryInfo = calculateDeliveryFee({ address: checkoutAddress, city: checkoutCity, coords: deliveryCoords });
+                  const finalTotal = total + deliveryInfo.fee;
+                  return (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem', fontSize: '0.85rem', color: deliveryInfo.isWithinJasaan ? '#16a34a' : '#b45309', fontWeight: 600 }}>
+                        <span>Delivery ({deliveryInfo.label})</span>
+                        <span>{deliveryInfo.fee === 0 ? 'Free' : `₱${deliveryInfo.fee.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}</span>
+                      </div>
+
+                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-dark)' }}>Total</span>
+                        <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', fontWeight: 800, color: 'var(--accent-red)' }}>₱{finalTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Confirm Button */}
