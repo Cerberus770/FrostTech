@@ -10,6 +10,7 @@ import { useConfirmModal } from '@/components/ConfirmModal';
 import { products as fallbackProducts } from '@/lib/products';
 import ReceiptModal, { ReceiptData } from '@/components/ReceiptModal';
 import AdvertisementCarousel from '@/components/AdvertisementCarousel';
+import { calculateDeliveryFee } from '@/lib/delivery';
 import { compressAndUploadImage } from '@/lib/upload-image';
 import { generateInstallmentApplicationPdf } from '@/lib/installment-form-pdf';
 
@@ -700,6 +701,19 @@ export default function ProfilePage() {
     setShowServicePaymentModal(true);
   };
 
+  const getServiceTravelFeeInfo = () => {
+    const selectedUnits = registeredACs.filter((ac) => selectedAcIds.includes(ac.id));
+    const primaryUnit = selectedUnits[0];
+    const defaultAddr = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+    const unitAddr = primaryUnit?.fullAddress || primaryUnit?.location || '';
+    const useSavedAddr = !unitAddr || unitAddr.toLowerCase().includes('registered location') || unitAddr.toLowerCase().includes('main profile');
+    const resolvedAddr = useSavedAddr ? (defaultAddr?.fullAddress || unitAddr) : unitAddr;
+    const resolvedCoords = useSavedAddr && defaultAddr?.lat != null && defaultAddr?.lng != null
+      ? { lat: defaultAddr.lat, lng: defaultAddr.lng }
+      : null;
+    return calculateDeliveryFee({ address: resolvedAddr, coords: resolvedCoords });
+  };
+
   // Submit Service Request with Upfront GCash Payment
   const handleConfirmServiceRequestWithPayment = async () => {
     if (selectedAcIds.length === 0) {
@@ -713,7 +727,8 @@ export default function ProfilePage() {
 
     const selectedUnits = registeredACs.filter((ac) => selectedAcIds.includes(ac.id));
     const unitPrice = parseInt(selectedService.replace(/[^0-9]/g, '')) || 900;
-    const totalCost = unitPrice * selectedUnits.length;
+    const travelInfo = getServiceTravelFeeInfo();
+    const totalCost = unitPrice * selectedUnits.length + travelInfo.fee;
     const amountPaid = servicePaymentType === 'HALF' ? Math.round(totalCost / 2) : totalCost;
     const paymentLabel = servicePaymentType === 'HALF' ? '50% Downpayment (Half Payment)' : '100% Full Payment';
 
@@ -5300,127 +5315,143 @@ export default function ProfilePage() {
               </div>
 
               {/* Order Summary */}
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Service Type:</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>{selectedService}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Selected Units:</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>{selectedAcIds.length} Unit(s)</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '6px' }}>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>Total Service Fee:</span>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284c7' }}>
-                    ₱{((parseInt(selectedService.replace(/[^0-9]/g, '')) || 900) * selectedAcIds.length).toLocaleString()}
-                  </span>
-                </div>
-              </div>
+              {(() => {
+                const unitPrice = parseInt(selectedService.replace(/[^0-9]/g, '')) || 900;
+                const serviceSubtotal = unitPrice * selectedAcIds.length;
+                const travelInfo = getServiceTravelFeeInfo();
+                const serviceTotal = serviceSubtotal + travelInfo.fee;
+                const amountDue = servicePaymentType === 'HALF' ? Math.round(serviceTotal / 2) : serviceTotal;
 
-              {/* Payment Plan Choice: Half vs Full */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.6rem' }}>
-                  Select Upfront Payment Plan:
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  {/* Half Payment Option */}
-                  <div
-                    onClick={() => setServicePaymentType('HALF')}
-                    style={{
-                      border: servicePaymentType === 'HALF' ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                      background: servicePaymentType === 'HALF' ? '#f0f9ff' : '#ffffff',
-                      borderRadius: '12px',
-                      padding: '0.9rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>Half Payment (50%)</span>
-                      <input
-                        type="radio"
-                        name="servicePaymentPlan"
-                        checked={servicePaymentType === 'HALF'}
-                        onChange={() => setServicePaymentType('HALF')}
-                      />
+                return (
+                  <>
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Service Type:</span>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>{selectedService}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Selected Units:</span>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>{selectedAcIds.length} Unit(s)</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '0.85rem', color: travelInfo.isWithinJasaan ? '#16a34a' : '#b45309', fontWeight: 600 }}>
+                          Travel Fee ({travelInfo.label}):
+                        </span>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: travelInfo.isWithinJasaan ? '#16a34a' : '#b45309' }}>
+                          {travelInfo.fee === 0 ? 'Free' : `₱${travelInfo.fee.toLocaleString()}`}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '6px' }}>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>Total Service Fee:</span>
+                        <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284c7' }}>
+                          ₱{serviceTotal.toLocaleString()}
+                        </span>
+                      </div>
                     </div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0284c7' }}>
-                      ₱{Math.round(((parseInt(selectedService.replace(/[^0-9]/g, '')) || 900) * selectedAcIds.length) / 2).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', lineHeight: 1.3 }}>
-                      Pay 50% now to confirm schedule; remaining 50% due on completion.
-                    </div>
-                  </div>
 
-                  {/* Full Payment Option */}
-                  <div
-                    onClick={() => setServicePaymentType('FULL')}
-                    style={{
-                      border: servicePaymentType === 'FULL' ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                      background: servicePaymentType === 'FULL' ? '#f0f9ff' : '#ffffff',
-                      borderRadius: '12px',
-                      padding: '0.9rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>Full Payment (100%)</span>
-                      <input
-                        type="radio"
-                        name="servicePaymentPlan"
-                        checked={servicePaymentType === 'FULL'}
-                        onChange={() => setServicePaymentType('FULL')}
-                      />
-                    </div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16a34a' }}>
-                      ₱{((parseInt(selectedService.replace(/[^0-9]/g, '')) || 900) * selectedAcIds.length).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', lineHeight: 1.3 }}>
-                      Pay full amount upfront for express automated verification.
-                    </div>
-                  </div>
-                </div>
-              </div>
+                    {/* Payment Plan Choice: Half vs Full */}
+                    <div style={{ marginBottom: '1.25rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.6rem' }}>
+                        Select Upfront Payment Plan:
+                      </label>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        {/* Half Payment Option */}
+                        <div
+                          onClick={() => setServicePaymentType('HALF')}
+                          style={{
+                            border: servicePaymentType === 'HALF' ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                            background: servicePaymentType === 'HALF' ? '#f0f9ff' : '#ffffff',
+                            borderRadius: '12px',
+                            padding: '0.9rem',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                            <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>Half Payment (50%)</span>
+                            <input
+                              type="radio"
+                              name="servicePaymentPlan"
+                              checked={servicePaymentType === 'HALF'}
+                              onChange={() => setServicePaymentType('HALF')}
+                            />
+                          </div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0284c7' }}>
+                            ₱{Math.round(serviceTotal / 2).toLocaleString()}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', lineHeight: 1.3 }}>
+                            Pay 50% now to confirm schedule; remaining 50% due on completion.
+                          </div>
+                        </div>
 
-              {/* GCash QR Section */}
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
-                  border: '1px solid #bfdbfe',
-                  borderRadius: '14px',
-                  padding: '1.1rem',
-                  marginBottom: '1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                }}
-              >
-                <div style={{ background: '#ffffff', padding: '6px', borderRadius: '10px', border: '1px solid #cbd5e1', flexShrink: 0, textAlign: 'center' }}>
-                  <img
-                    src={gcashSettings.gcashQrUrl}
-                    alt="FrostTech GCash QR"
-                    style={{ width: '105px', height: '105px', objectFit: 'contain', display: 'block' }}
-                  />
-                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#005ce6', marginTop: '3px' }}>
-                    SCAN TO PAY
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.82rem', color: '#1e3a8a', lineHeight: 1.45 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#005ce6', marginBottom: '3px' }}>
-                    GCash Express Payment
-                  </div>
-                  <div><strong>Account Name:</strong> {gcashSettings.gcashAccountName}</div>
-                  <div><strong>GCash Mobile:</strong> {gcashSettings.gcashMobile}</div>
-                  <div style={{ marginTop: '5px', color: '#047857', fontWeight: 800, fontSize: '0.92rem' }}>
-                    Amount Due: ₱{(
-                      servicePaymentType === 'HALF'
-                        ? Math.round(((parseInt(selectedService.replace(/[^0-9]/g, '')) || 900) * selectedAcIds.length) / 2)
-                        : ((parseInt(selectedService.replace(/[^0-9]/g, '')) || 900) * selectedAcIds.length)
-                    ).toLocaleString()}
-                  </div>
-                </div>
-              </div>
+                        {/* Full Payment Option */}
+                        <div
+                          onClick={() => setServicePaymentType('FULL')}
+                          style={{
+                            border: servicePaymentType === 'FULL' ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                            background: servicePaymentType === 'FULL' ? '#f0f9ff' : '#ffffff',
+                            borderRadius: '12px',
+                            padding: '0.9rem',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                            <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>Full Payment (100%)</span>
+                            <input
+                              type="radio"
+                              name="servicePaymentPlan"
+                              checked={servicePaymentType === 'FULL'}
+                              onChange={() => setServicePaymentType('FULL')}
+                            />
+                          </div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16a34a' }}>
+                            ₱{serviceTotal.toLocaleString()}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', lineHeight: 1.3 }}>
+                            Pay full amount upfront for express automated verification.
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* GCash QR Section */}
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
+                        border: '1px solid #bfdbfe',
+                        borderRadius: '14px',
+                        padding: '1.1rem',
+                        marginBottom: '1.25rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px',
+                      }}
+                    >
+                      <div style={{ background: '#ffffff', padding: '6px', borderRadius: '10px', border: '1px solid #cbd5e1', flexShrink: 0, textAlign: 'center' }}>
+                        <img
+                          src={gcashSettings.gcashQrUrl}
+                          alt="FrostTech GCash QR"
+                          style={{ width: '105px', height: '105px', objectFit: 'contain', display: 'block' }}
+                        />
+                        <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#005ce6', marginTop: '3px' }}>
+                          SCAN TO PAY
+                        </div>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: '#1e3a8a', lineHeight: 1.45 }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#005ce6', marginBottom: '3px' }}>
+                          GCash Express Payment
+                        </div>
+                        <div><strong>Account Name:</strong> {gcashSettings.gcashAccountName}</div>
+                        <div><strong>GCash Mobile:</strong> {gcashSettings.gcashMobile}</div>
+                        <div style={{ marginTop: '5px', color: '#047857', fontWeight: 800, fontSize: '0.92rem' }}>
+                          Amount Due: ₱{amountDue.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* GCash Reference Input Box */}
               <div style={{ marginBottom: '1rem' }}>
