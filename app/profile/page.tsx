@@ -154,6 +154,7 @@ export default function ProfilePage() {
   const [isUploadingComplaintImage, setIsUploadingComplaintImage] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
+  const [historyFilter, setHistoryFilter] = useState<'ALL' | 'ORDERS' | 'INSTALLMENTS' | 'SERVICES' | 'COMPLAINTS'>('ALL');
   const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED'>('ALL');
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<
     | { kind: 'installment'; inst: any }
@@ -320,6 +321,8 @@ export default function ProfilePage() {
         setActiveTab('tab-favorites');
       } else if (window.location.hash.includes('complaints')) {
         setActiveTab('tab-complaints');
+      } else if (window.location.hash.includes('history')) {
+        setActiveTab('tab-history');
       }
     }
 
@@ -1332,6 +1335,28 @@ export default function ProfilePage() {
                     {complaints.length}
                   </span>
                 )}
+              </a>
+            </li>
+            <li>
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); changeTab('tab-history'); }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  textDecoration: 'none',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: activeTab === 'tab-history' ? '#0284c7' : '#475569',
+                  background: activeTab === 'tab-history' ? '#e0f2fe' : 'transparent',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <i className="fa-solid fa-clock-rotate-left" style={{ width: '20px', textAlign: 'center', color: '#16a34a' }}></i>
+                {!isSidebarCollapsed && <span>History</span>}
               </a>
             </li>
           </ul>
@@ -4293,6 +4318,236 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+
+          {/* TAB 6: ACTIVITY HISTORY (ALL COMPLETED & SUCCESSFUL ACTIVITIES) */}
+          {activeTab === 'tab-history' && (() => {
+            type HistoryEntry = {
+              id: string;
+              category: 'ORDERS' | 'INSTALLMENTS' | 'SERVICES' | 'COMPLAINTS';
+              badge: string;
+              badgeBg: string;
+              badgeColor: string;
+              title: string;
+              subtitle: string;
+              date: string;
+              amount?: number;
+              onAction?: () => void;
+              actionLabel?: string;
+            };
+
+            const entries: HistoryEntry[] = [];
+
+            // 1. Completed Store Orders
+            orders
+              .filter((o) => isOrderSuccessful(o))
+              .forEach((o) => {
+                entries.push({
+                  id: `hist-ord-${o.id}`,
+                  category: 'ORDERS',
+                  badge: 'Completed Order',
+                  badgeBg: '#dcfce7',
+                  badgeColor: '#166534',
+                  title: `Order ${o.orderNo} — ${o.item}`,
+                  subtitle: `${o.payment} • ${o.location?.split('| COORDS:')[0].trim() || 'Delivered'}`,
+                  date: o.date || 'Completed',
+                  amount: o.price || (o.hasDownpayment ? 32000 : 26500),
+                  onAction: () => openOrderReceipt(o),
+                  actionLabel: 'View Receipt',
+                });
+              });
+
+            // 2. Approved / Completed Installments & Paid Monthly Payments
+            installments.forEach((inst) => {
+              const fin = getInstallmentFinancials(inst);
+              if (inst.status === 'COMPLETED' || inst.status === 'CI_ACCEPTED' || fin.isFullyPaid) {
+                entries.push({
+                  id: `hist-inst-${inst.id}`,
+                  category: 'INSTALLMENTS',
+                  badge: fin.isFullyPaid ? 'Installment Fully Paid' : 'Installment Approved',
+                  badgeBg: '#e0f2fe',
+                  badgeColor: '#0369a1',
+                  title: `${inst.appId} — ${inst.item}`,
+                  subtitle: `${inst.term || 6}-Month Plan • ${fin.paidMonthsCount}/${fin.term} months paid`,
+                  date: inst.date || 'Approved',
+                  amount: fin.totalPrice,
+                  onAction: () => {
+                    changeTab('tab-myacs');
+                    setSelectedInstallmentDetails({ inst, fin });
+                  },
+                  actionLabel: 'View Ledger',
+                });
+              }
+
+              try {
+                const meta = JSON.parse(inst.issue || '{}');
+                if (Array.isArray(meta.payments)) {
+                  meta.payments
+                    .filter((p: any) => p.status === 'PAID' || p.status === 'VERIFIED' || p.verified)
+                    .forEach((p: any, idx: number) => {
+                      entries.push({
+                        id: `hist-pay-${inst.id}-${p.month || idx}`,
+                        category: 'INSTALLMENTS',
+                        badge: 'Installment Payment',
+                        badgeBg: '#dcfce7',
+                        badgeColor: '#15803d',
+                        title: `${inst.appId} — Month ${p.month || idx + 1} Paid`,
+                        subtitle: `${inst.item}${p.refNo ? ` • Ref: ${p.refNo}` : ''}`,
+                        date: p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : inst.date,
+                        amount: Number(p.amount) || fin.monthlyAmortization,
+                      });
+                    });
+                }
+              } catch { }
+            });
+
+            // 3. Completed Services & Dispatches
+            dispatch
+              .filter((d) => (d.status || '').toUpperCase() === 'COMPLETED')
+              .forEach((d) => {
+                entries.push({
+                  id: `hist-disp-${d.id}`,
+                  category: 'SERVICES',
+                  badge: d.type || 'Service Completed',
+                  badgeBg: '#eff6ff',
+                  badgeColor: '#1d4ed8',
+                  title: `${d.type || 'Service'} — ${d.item}`,
+                  subtitle: d.location?.split('| COORDS:')[0].trim() || 'Completed by FrostTech Technician',
+                  date: d.scheduledDate || 'Completed',
+                });
+              });
+
+            maintenance
+              .filter((m) => ((m as any).status || '').toLowerCase() === 'completed')
+              .forEach((m) => {
+                entries.push({
+                  id: `hist-maint-${m.id}`,
+                  category: 'SERVICES',
+                  badge: 'Maintenance Completed',
+                  badgeBg: '#f0fdf4',
+                  badgeColor: '#166534',
+                  title: `${m.serviceType} — ${m.item}`,
+                  subtitle: m.address?.split('| COORDS:')[0].trim() || 'Scheduled Maintenance',
+                  date: m.scheduledDate || 'Completed',
+                });
+              });
+
+            // 4. Resolved Complaints
+            complaints
+              .filter((c) => c.status === 'Resolved')
+              .forEach((c) => {
+                entries.push({
+                  id: `hist-cmp-${c.id}`,
+                  category: 'COMPLAINTS',
+                  badge: 'Complaint Resolved',
+                  badgeBg: '#fef3c7',
+                  badgeColor: '#92400e',
+                  title: `${c.complaintNo} — ${c.subject}`,
+                  subtitle: `${c.category}${c.assignedTechName ? ` • Tech: ${c.assignedTechName}` : ''}`,
+                  date: c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Resolved',
+                });
+              });
+
+            const filteredHistory = historyFilter === 'ALL' ? entries : entries.filter((e) => e.category === historyFilter);
+
+            return (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#0f172a', fontWeight: 800 }}>Activity History</h2>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
+                      All completed and successful orders, installment payments, services, and resolved complaints.
+                    </p>
+                  </div>
+                  <span style={{ background: '#dcfce7', color: '#166534', padding: '6px 12px', borderRadius: '999px', fontSize: '0.82rem', fontWeight: 700 }}>
+                    {entries.length} Completed Activities
+                  </span>
+                </div>
+
+                {/* Filter Tabs */}
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                  {[
+                    { id: 'ALL', label: `All (${entries.length})` },
+                    { id: 'ORDERS', label: `Orders (${entries.filter((e) => e.category === 'ORDERS').length})` },
+                    { id: 'INSTALLMENTS', label: `Installments (${entries.filter((e) => e.category === 'INSTALLMENTS').length})` },
+                    { id: 'SERVICES', label: `Services (${entries.filter((e) => e.category === 'SERVICES').length})` },
+                    { id: 'COMPLAINTS', label: `Complaints (${entries.filter((e) => e.category === 'COMPLAINTS').length})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setHistoryFilter(tab.id as any)}
+                      style={{
+                        padding: '0.45rem 0.9rem',
+                        borderRadius: '8px',
+                        border: historyFilter === tab.id ? '1.5px solid #0284c7' : '1px solid #e2e8f0',
+                        background: historyFilter === tab.id ? '#e0f2fe' : '#ffffff',
+                        color: historyFilter === tab.id ? '#0284c7' : '#475569',
+                        fontWeight: 700,
+                        fontSize: '0.82rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredHistory.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '3rem 1rem', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                    <i className="fa-solid fa-clock-rotate-left" style={{ fontSize: '2.5rem', color: '#cbd5e1', marginBottom: '0.75rem', display: 'block' }}></i>
+                    <h3 style={{ color: '#0f172a', margin: '0 0 0.4rem' }}>No completed activities yet</h3>
+                    <p style={{ color: '#64748b', fontSize: '0.88rem', margin: 0 }}>Completed orders, payments, services, and resolved complaints will appear here.</p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {filteredHistory.map((item) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '12px',
+                          padding: '1rem 1.25rem',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.75rem',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: item.badgeBg, color: item.badgeColor }}>
+                              {item.badge}
+                            </span>
+                            <span style={{ fontSize: '0.76rem', color: '#64748b' }}>{item.date}</span>
+                          </div>
+                          <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{item.title}</div>
+                          <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>{item.subtitle}</div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          {typeof item.amount === 'number' && (
+                            <span style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
+                              ₱{item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                            </span>
+                          )}
+                          {item.onAction && item.actionLabel && (
+                            <button
+                              type="button"
+                              onClick={item.onAction}
+                              style={{ padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid #bae6fd', background: '#eff6ff', color: '#0284c7', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                            >
+                              {item.actionLabel}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </main>
       </section>
 
