@@ -154,7 +154,7 @@ export default function ProfilePage() {
   const [isUploadingComplaintImage, setIsUploadingComplaintImage] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
-  const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'TO_PAY' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED' | 'CANCELLED' | 'RETURNED'>('ALL');
+  const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED'>('ALL');
   const [manualArchivedOrderIds, setManualArchivedOrderIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -1742,27 +1742,18 @@ export default function ProfilePage() {
               {/* AC Order Status Tabs (Shopee-style underline bar) */}
               {(() => {
                 const getInstallmentOrderTab = (inst: any): typeof orderStatusTab => {
-                  let isReturned = false;
-                  try {
-                    isReturned = Boolean(JSON.parse(inst.issue || '{}').returned);
-                  } catch { }
-                  if (isReturned) return 'RETURNED';
-                  if (inst.status === 'REJECTED') return 'CANCELLED';
                   if (inst.status === 'PENDING' || inst.status === 'REPENDING') return 'CI_PENDING';
                   const fin = getInstallmentFinancials(inst);
-                  if (fin.isFullyPaid) return 'COMPLETED';
-                  return 'TO_PAY';
+                  if (fin.isFullyPaid || inst.status === 'COMPLETED') return 'COMPLETED';
+                  return 'TO_INSTALL';
                 };
 
                 const getStoreOrderTab = (order: any): typeof orderStatusTab => {
                   const dItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
                   const s = (order.status || '').toLowerCase();
                   const ds = (dItem?.status || '').toLowerCase();
-                  if (s.includes('return') || s.includes('refund')) return 'RETURNED';
-                  if (s.includes('cancel') || s.includes('reject')) return 'CANCELLED';
                   if (s.includes('complete') || s.includes('deliver') || s.includes('paid') || s.includes('picked up') || ds === 'completed' || ds === 'delivered') return 'COMPLETED';
                   if (s.includes('transit') || s.includes('out for') || s.includes('shipped') || s.includes('in progress') || s.includes('ready for pickup') || ds === 'in_progress' || ds === 'in progress' || ds === 'ready for pickup') return 'TO_RECEIVE';
-                  if (s.includes('pending') || s.includes('to pay') || s.includes('awaiting')) return 'TO_PAY';
                   return 'TO_INSTALL';
                 };
 
@@ -1771,24 +1762,18 @@ export default function ProfilePage() {
 
                 const tabCounts: Record<typeof orderStatusTab, number> = {
                   ALL: visibleInstallments.length + visibleOrders.length,
-                  TO_PAY: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'TO_PAY').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_PAY').length,
                   CI_PENDING: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'CI_PENDING').length,
-                  TO_INSTALL: visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_INSTALL').length,
+                  TO_INSTALL: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'TO_INSTALL').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_INSTALL').length,
                   TO_RECEIVE: visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_RECEIVE').length,
                   COMPLETED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'COMPLETED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'COMPLETED').length,
-                  CANCELLED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'CANCELLED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'CANCELLED').length,
-                  RETURNED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'RETURNED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'RETURNED').length,
                 };
 
                 const statusTabs: { id: typeof orderStatusTab; label: string }[] = [
                   { id: 'ALL', label: 'All' },
-                  { id: 'TO_PAY', label: 'To Pay' },
                   { id: 'CI_PENDING', label: 'CI Pending' },
                   { id: 'TO_INSTALL', label: 'To Deliver & Install' },
                   { id: 'TO_RECEIVE', label: 'To Receive' },
                   { id: 'COMPLETED', label: 'Completed' },
-                  { id: 'CANCELLED', label: 'Cancelled' },
-                  { id: 'RETURNED', label: 'Return / Refund' },
                 ];
 
                 const filteredInstallmentsForTab = visibleInstallments.filter((i) => orderStatusTab === 'ALL' || getInstallmentOrderTab(i) === orderStatusTab);
