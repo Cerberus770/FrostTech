@@ -1809,6 +1809,17 @@ export default function ProfilePage() {
                 const filteredInstallmentsForTab = visibleInstallments.filter((i) => orderStatusTab === 'ALL' || getInstallmentOrderTab(i) === orderStatusTab);
                 const filteredOrdersForTab = visibleOrders.filter((o) => orderStatusTab === 'ALL' || getStoreOrderTab(o) === orderStatusTab);
 
+                const getOrderItemImage = (itemName?: string): string => {
+                  const clean = (itemName || '').replace(/\s*\(x\d+\)\s*/gi, '').replace(/^\d+x\s+/i, '').trim().toLowerCase();
+                  if (!clean) return '/hero-bg.png';
+                  const match = storeInventory.find((p) => {
+                    const full = `${p.brand || ''} ${p.name || ''}`.trim().toLowerCase();
+                    const nameOnly = (p.name || '').trim().toLowerCase();
+                    return (nameOnly && (clean === nameOnly || clean.includes(nameOnly) || nameOnly.includes(clean))) || (full && (clean === full || clean.includes(full)));
+                  });
+                  return match?.image || '/hero-bg.png';
+                };
+
                 return (
                   <>
                     <div
@@ -1908,43 +1919,52 @@ export default function ProfilePage() {
                                 transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                               }}
                             >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>{inst.appId}</span>
-                                  <span
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '3px 9px',
-                                      borderRadius: '999px',
-                                      fontWeight: 700,
-                                      background: isAccepted ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
-                                      color: isAccepted ? '#16a34a' : isRejected ? '#dc2626' : '#b45309',
-                                    }}
-                                  >
-                                    {isPending
-                                      ? 'Pending CI'
-                                      : inst.status === 'CI_ACCEPTED'
-                                        ? 'CI Accepted'
-                                        : inst.status === 'COMPLETED'
-                                          ? 'Approved & Active'
-                                          : 'Rejected'}
-                                  </span>
-                                </div>
-                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', background: '#f0f9ff', padding: '3px 10px', borderRadius: '8px' }}>
-                                  {inst.term || 6}-Mo Installment
-                                </span>
-                              </div>
+                              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                <img
+                                  src={getOrderItemImage(inst.item)}
+                                  alt={inst.item || 'AC Unit'}
+                                  style={{ width: '68px', height: '68px', objectFit: 'contain', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', flexShrink: 0, padding: '4px' }}
+                                />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>{inst.appId}</span>
+                                      <span
+                                        style={{
+                                          fontSize: '0.74rem',
+                                          padding: '3px 9px',
+                                          borderRadius: '999px',
+                                          fontWeight: 700,
+                                          background: isAccepted ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
+                                          color: isAccepted ? '#16a34a' : isRejected ? '#dc2626' : '#b45309',
+                                        }}
+                                      >
+                                        {isPending
+                                          ? 'Pending CI'
+                                          : inst.status === 'CI_ACCEPTED'
+                                            ? 'CI Accepted'
+                                            : inst.status === 'COMPLETED'
+                                              ? 'Approved & Active'
+                                              : 'Rejected'}
+                                      </span>
+                                    </div>
+                                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', background: '#f0f9ff', padding: '3px 10px', borderRadius: '8px' }}>
+                                      {inst.term || 6}-Mo Installment
+                                    </span>
+                                  </div>
 
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.55rem' }}>
-                                <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{inst.item}</div>
-                                <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
-                                  ₱{fin.monthlyAmortization.toLocaleString('en-PH', { minimumFractionDigits: 2 })}/mo
-                                </div>
-                              </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.45rem' }}>
+                                    <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{inst.item}</div>
+                                    <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
+                                      ₱{fin.monthlyAmortization.toLocaleString('en-PH', { minimumFractionDigits: 2 })}/mo
+                                    </div>
+                                  </div>
 
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.78rem', color: '#64748b' }}>
-                                <span>Applied: {inst.date}</span>
-                                <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.4rem', fontSize: '0.78rem', color: '#64748b' }}>
+                                    <span>Applied: {inst.date}</span>
+                                    <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           );
@@ -1971,37 +1991,46 @@ export default function ProfilePage() {
                                 transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                               }}
                             >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>Order {order.orderNo}</span>
-                                  <span
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '3px 9px',
-                                      borderRadius: '999px',
-                                      fontWeight: 700,
-                                      background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
-                                      color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
-                                    }}
-                                  >
-                                    {isOrderCompleted ? 'COMPLETED' : order.status}
-                                  </span>
-                                </div>
-                                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', background: '#f8fafc', padding: '3px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                  {order.payment}
-                                </span>
-                              </div>
+                              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                <img
+                                  src={getOrderItemImage(order.item)}
+                                  alt={order.item || 'AC Item'}
+                                  style={{ width: '68px', height: '68px', objectFit: 'contain', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', flexShrink: 0, padding: '4px' }}
+                                />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>Order {order.orderNo}</span>
+                                      <span
+                                        style={{
+                                          fontSize: '0.74rem',
+                                          padding: '3px 9px',
+                                          borderRadius: '999px',
+                                          fontWeight: 700,
+                                          background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
+                                          color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
+                                        }}
+                                      >
+                                        {isOrderCompleted ? 'COMPLETED' : order.status}
+                                      </span>
+                                    </div>
+                                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', background: '#f8fafc', padding: '3px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                      {order.payment}
+                                    </span>
+                                  </div>
 
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.55rem' }}>
-                                <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{order.item}</div>
-                                <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
-                                  ₱{totalAmt.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                                </div>
-                              </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.45rem' }}>
+                                    <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{order.item}</div>
+                                    <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
+                                      ₱{totalAmt.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                                    </div>
+                                  </div>
 
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.78rem', color: '#64748b' }}>
-                                <span>Placed: {order.date}</span>
-                                <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.4rem', fontSize: '0.78rem', color: '#64748b' }}>
+                                    <span>Placed: {order.date}</span>
+                                    <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           );
