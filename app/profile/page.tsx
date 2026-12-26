@@ -154,6 +154,7 @@ export default function ProfilePage() {
   const [isUploadingComplaintImage, setIsUploadingComplaintImage] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
+  const [myAcCategoryTab, setMyAcCategoryTab] = useState<'ALL' | 'MAINTENANCE' | 'SERVICES'>('ALL');
   const [historyFilter, setHistoryFilter] = useState<'ALL' | 'ORDERS' | 'INSTALLMENTS' | 'SERVICES' | 'COMPLAINTS'>('ALL');
   const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED'>('ALL');
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<
@@ -2342,9 +2343,6 @@ export default function ProfilePage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 450px', justifyContent: 'flex-end' }}>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
-                    Choose Service:
-                  </label>
                   <button
                     onClick={handleRequestServiceForSelected}
                     style={{
@@ -2365,8 +2363,150 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* 3 Box Containers Side by Side (Grid) */}
+              {/* Category Tabs: All AC Units | Maintenance | Service Requests */}
               {(() => {
+                const maintenanceUnits = registeredACs.filter((ac) => ac.isEnrolledMaintenance);
+                const serviceRequestItems = maintenance.filter((m) => (m.scheduleNo || '').startsWith('SRV-') || !['6-Month Preventive Maintenance', 'Preventive Maintenance'].includes(m.serviceType || ''));
+                const maintenanceScheduleItems = maintenance.filter((m) => !(m.scheduleNo || '').startsWith('SRV-'));
+
+                return (
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                    {[
+                      { id: 'ALL', label: `AC Units (${registeredACs.length})`, icon: 'fa-snowflake' },
+                      { id: 'MAINTENANCE', label: `Maintenance (${maintenanceUnits.length + maintenanceScheduleItems.length})`, icon: 'fa-shield-heart' },
+                      { id: 'SERVICES', label: `Service Requests (${serviceRequestItems.length})`, icon: 'fa-screwdriver-wrench' },
+                    ].map((cat) => {
+                      const active = myAcCategoryTab === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setMyAcCategoryTab(cat.id as any)}
+                          style={{
+                            padding: '0.55rem 1.05rem',
+                            borderRadius: '10px',
+                            border: active ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                            background: active ? '#e0f2fe' : '#ffffff',
+                            color: active ? '#0284c7' : '#475569',
+                            fontWeight: 700,
+                            fontSize: '0.85rem',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '7px',
+                          }}
+                        >
+                          <i className={`fa-solid ${cat.icon}`}></i>
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {myAcCategoryTab === 'MAINTENANCE' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '2rem' }}>
+                  <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.25rem' }}>
+                    <h3 style={{ margin: '0 0 0.85rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                      <i className="fa-solid fa-shield-heart" style={{ color: '#d97706', marginRight: '7px' }}></i>
+                      Enrolled Maintenance Units ({registeredACs.filter((ac) => ac.isEnrolledMaintenance).length})
+                    </h3>
+                    {registeredACs.filter((ac) => ac.isEnrolledMaintenance).length === 0 ? (
+                      <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem' }}>
+                        No AC units enrolled in 6-Month Maintenance Monitoring yet. Click &ldquo;Enroll for Maintenance Monitoring&rdquo; above to enroll a unit.
+                      </p>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.85rem' }}>
+                        {registeredACs
+                          .filter((ac) => ac.isEnrolledMaintenance)
+                          .map((ac) => (
+                            <div key={ac.id} style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '1rem' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>{ac.brandModel}</strong>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '999px' }}>
+                                  Enrolled (6-Mo)
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.8rem', color: '#475569' }}>{ac.acType} &bull; {ac.horsepower}</div>
+                              <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '4px' }}>{ac.fullAddress || ac.location}</div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.25rem' }}>
+                    <h3 style={{ margin: '0 0 0.85rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                      <i className="fa-solid fa-calendar-check" style={{ color: '#0284c7', marginRight: '7px' }}></i>
+                      Scheduled Maintenance Visits
+                    </h3>
+                    {maintenance.filter((m) => !(m.scheduleNo || '').startsWith('SRV-')).length === 0 ? (
+                      <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem' }}>No maintenance visits scheduled yet.</p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                        {maintenance
+                          .filter((m) => !(m.scheduleNo || '').startsWith('SRV-'))
+                          .map((m) => (
+                            <div key={m.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <div>
+                                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>{m.serviceType} &mdash; {m.item}</div>
+                                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                                  {m.scheduleNo} &bull; {m.scheduledDate || 'Pending Schedule'}{m.technicianName ? ` • Tech: ${m.technicianName}` : ''}
+                                </div>
+                              </div>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: '#e0f2fe', color: '#0369a1' }}>
+                                {(m as any).status || 'Scheduled'}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {myAcCategoryTab === 'SERVICES' && (
+                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.25rem', marginBottom: '2rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                      <i className="fa-solid fa-screwdriver-wrench" style={{ color: '#0284c7', marginRight: '7px' }}></i>
+                      My Service Requests
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleRequestServiceForSelected}
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+                    >
+                      + New Service Request
+                    </button>
+                  </div>
+                  {maintenance.filter((m) => (m.scheduleNo || '').startsWith('SRV-') || !['6-Month Preventive Maintenance', 'Preventive Maintenance'].includes(m.serviceType || '')).length === 0 ? (
+                    <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem' }}>You have not submitted any service requests yet.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                      {maintenance
+                        .filter((m) => (m.scheduleNo || '').startsWith('SRV-') || !['6-Month Preventive Maintenance', 'Preventive Maintenance'].includes(m.serviceType || ''))
+                        .map((m) => (
+                          <div key={m.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <div>
+                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>{m.serviceType} &mdash; {m.item}</div>
+                              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                                {m.scheduleNo} &bull; {m.scheduledDate || 'Awaiting Schedule'}{m.technicianName ? ` • Tech: ${m.technicianName}` : ''}
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: ((m as any).status || '').toLowerCase() === 'completed' ? '#dcfce7' : '#fef3c7', color: ((m as any).status || '').toLowerCase() === 'completed' ? '#166534' : '#92400e' }}>
+                              {(m as any).status || 'Scheduled'}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 3 Box Containers Side by Side (Grid) */}
+              {myAcCategoryTab === 'ALL' && (() => {
                 const unlinkedAcceptedInstallments = installments.filter(
                   (inst) =>
                     (inst.status === 'CI_ACCEPTED' || inst.status === 'COMPLETED') &&
