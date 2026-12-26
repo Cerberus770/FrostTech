@@ -154,6 +154,7 @@ export default function ProfilePage() {
   const [isUploadingComplaintImage, setIsUploadingComplaintImage] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
+  const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'TO_PAY' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED' | 'CANCELLED' | 'RETURNED'>('ALL');
   const [manualArchivedOrderIds, setManualArchivedOrderIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -329,7 +330,7 @@ export default function ProfilePage() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/brands')
       .then((r) => (r.ok ? r.json() : []))
@@ -1738,19 +1739,141 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {orders.length === 0 && installments.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem 1rem', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
-                  <i className="fa-solid fa-box-open" style={{ fontSize: '3rem', color: '#cbd5e1', marginBottom: '1rem', display: 'block' }}></i>
-                  <h3 style={{ color: '#0f172a', margin: '0 0 0.5rem' }}>No orders placed yet</h3>
-                  <p style={{ color: '#64748b', fontSize: '0.9rem' }}>Browse air conditioners or spare parts to place your first order.</p>
-                  <Link href="/" className="btn" style={{ display: 'inline-block', marginTop: '1rem' }}>
-                    Shop Now
-                  </Link>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                  {/* Installment Applications Section */}
-                  {installments.map((inst) => {
+              {/* AC Order Status Tabs (Shopee-style underline bar) */}
+              {(() => {
+                const getInstallmentOrderTab = (inst: any): typeof orderStatusTab => {
+                  let isReturned = false;
+                  try {
+                    isReturned = Boolean(JSON.parse(inst.issue || '{}').returned);
+                  } catch { }
+                  if (isReturned) return 'RETURNED';
+                  if (inst.status === 'REJECTED') return 'CANCELLED';
+                  if (inst.status === 'PENDING' || inst.status === 'REPENDING') return 'CI_PENDING';
+                  const fin = getInstallmentFinancials(inst);
+                  if (fin.isFullyPaid) return 'COMPLETED';
+                  return 'TO_PAY';
+                };
+
+                const getStoreOrderTab = (order: any): typeof orderStatusTab => {
+                  const dItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
+                  const s = (order.status || '').toLowerCase();
+                  const ds = (dItem?.status || '').toLowerCase();
+                  if (s.includes('return') || s.includes('refund')) return 'RETURNED';
+                  if (s.includes('cancel') || s.includes('reject')) return 'CANCELLED';
+                  if (s.includes('complete') || s.includes('deliver') || s.includes('paid') || s.includes('picked up') || ds === 'completed' || ds === 'delivered') return 'COMPLETED';
+                  if (s.includes('transit') || s.includes('out for') || s.includes('shipped') || s.includes('in progress') || s.includes('ready for pickup') || ds === 'in_progress' || ds === 'in progress' || ds === 'ready for pickup') return 'TO_RECEIVE';
+                  if (s.includes('pending') || s.includes('to pay') || s.includes('awaiting')) return 'TO_PAY';
+                  return 'TO_INSTALL';
+                };
+
+                const visibleOrders = orders.filter((order) => (ordersView === 'archived' ? isOrderArchived(order) : !isOrderArchived(order)));
+                const visibleInstallments = ordersView === 'archived' ? [] : installments;
+
+                const tabCounts: Record<typeof orderStatusTab, number> = {
+                  ALL: visibleInstallments.length + visibleOrders.length,
+                  TO_PAY: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'TO_PAY').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_PAY').length,
+                  CI_PENDING: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'CI_PENDING').length,
+                  TO_INSTALL: visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_INSTALL').length,
+                  TO_RECEIVE: visibleOrders.filter((o) => getStoreOrderTab(o) === 'TO_RECEIVE').length,
+                  COMPLETED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'COMPLETED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'COMPLETED').length,
+                  CANCELLED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'CANCELLED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'CANCELLED').length,
+                  RETURNED: visibleInstallments.filter((i) => getInstallmentOrderTab(i) === 'RETURNED').length + visibleOrders.filter((o) => getStoreOrderTab(o) === 'RETURNED').length,
+                };
+
+                const statusTabs: { id: typeof orderStatusTab; label: string }[] = [
+                  { id: 'ALL', label: 'All' },
+                  { id: 'TO_PAY', label: 'To Pay' },
+                  { id: 'CI_PENDING', label: 'CI Pending' },
+                  { id: 'TO_INSTALL', label: 'To Deliver & Install' },
+                  { id: 'TO_RECEIVE', label: 'To Receive' },
+                  { id: 'COMPLETED', label: 'Completed' },
+                  { id: 'CANCELLED', label: 'Cancelled' },
+                  { id: 'RETURNED', label: 'Return / Refund' },
+                ];
+
+                const filteredInstallmentsForTab = visibleInstallments.filter((i) => orderStatusTab === 'ALL' || getInstallmentOrderTab(i) === orderStatusTab);
+                const filteredOrdersForTab = visibleOrders.filter((o) => orderStatusTab === 'ALL' || getStoreOrderTab(o) === orderStatusTab);
+
+                return (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        background: '#ffffff',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        marginBottom: '1.25rem',
+                        overflowX: 'auto',
+                        boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
+                      }}
+                    >
+                      {statusTabs.map((tab) => {
+                        const isActive = orderStatusTab === tab.id;
+                        const count = tabCounts[tab.id];
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setOrderStatusTab(tab.id)}
+                            style={{
+                              flex: '1 0 auto',
+                              padding: '0.9rem 1.1rem',
+                              background: 'transparent',
+                              border: 'none',
+                              borderBottom: isActive ? '2.5px solid #0284c7' : '2.5px solid transparent',
+                              color: isActive ? '#0284c7' : '#334155',
+                              fontWeight: isActive ? 700 : 500,
+                              fontSize: '0.9rem',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                              transition: 'all 0.15s ease',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <span>{tab.label}</span>
+                            {count > 0 && (
+                              <span
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  background: isActive ? '#e0f2fe' : '#f1f5f9',
+                                  color: isActive ? '#0284c7' : '#64748b',
+                                }}
+                              >
+                                {count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {filteredInstallmentsForTab.length === 0 && filteredOrdersForTab.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '3rem 1rem', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                        <i className="fa-solid fa-box-open" style={{ fontSize: '3rem', color: '#cbd5e1', marginBottom: '1rem', display: 'block' }}></i>
+                        <h3 style={{ color: '#0f172a', margin: '0 0 0.5rem' }}>
+                          {orders.length === 0 && installments.length === 0 ? 'No orders placed yet' : 'No orders in this status'}
+                        </h3>
+                        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+                          {orders.length === 0 && installments.length === 0
+                            ? 'Browse air conditioners or spare parts to place your first order.'
+                            : 'Try selecting another status tab above.'}
+                        </p>
+                        {orders.length === 0 && installments.length === 0 && (
+                          <Link href="/" className="btn" style={{ display: 'inline-block', marginTop: '1rem' }}>
+                            Shop Now
+                          </Link>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                        {/* Installment Applications Section */}
+                        {filteredInstallmentsForTab.map((inst) => {
                     const fin = getInstallmentFinancials(inst);
                     const isAccepted = inst.status === 'CI_ACCEPTED' || inst.status === 'COMPLETED';
                     const isPending = inst.status === 'PENDING';
@@ -1974,8 +2097,7 @@ export default function ProfilePage() {
                   })}
 
                   {/* Standard Store Orders */}
-                  {orders
-                    .filter((order) => (ordersView === 'archived' ? isOrderArchived(order) : !isOrderArchived(order)))
+                  {filteredOrdersForTab
                     .map((order) => {
                       const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
                       const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
@@ -2143,6 +2265,9 @@ export default function ProfilePage() {
                     })}
                 </div>
               )}
+                  </>
+                );
+              })()}
             </div>
           )}
 
