@@ -155,6 +155,11 @@ export default function ProfilePage() {
   const [complaintFeedback, setComplaintFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [ordersView, setOrdersView] = useState<'active' | 'archived'>('active');
   const [orderStatusTab, setOrderStatusTab] = useState<'ALL' | 'CI_PENDING' | 'TO_INSTALL' | 'TO_RECEIVE' | 'COMPLETED'>('ALL');
+  const [selectedOrderDetail, setSelectedOrderDetail] = useState<
+    | { kind: 'installment'; inst: any }
+    | { kind: 'order'; order: any }
+    | null
+  >(null);
   const [manualArchivedOrderIds, setManualArchivedOrderIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -1857,400 +1862,345 @@ export default function ProfilePage() {
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        {/* Installment Applications Section */}
+                        {/* Installment Applications Section (Compact Clickable Cards) */}
                         {filteredInstallmentsForTab.map((inst) => {
-                    const fin = getInstallmentFinancials(inst);
-                    const isAccepted = inst.status === 'CI_ACCEPTED' || inst.status === 'COMPLETED';
-                    const isPending = inst.status === 'PENDING';
-                    const isRejected = inst.status === 'REJECTED';
+                          const fin = getInstallmentFinancials(inst);
+                          const isAccepted = inst.status === 'CI_ACCEPTED' || inst.status === 'COMPLETED';
+                          const isPending = inst.status === 'PENDING' || inst.status === 'REPENDING';
+                          const isRejected = inst.status === 'REJECTED';
 
-                    return (
-                      <div
-                        key={inst.id}
-                        style={{
-                          background: '#ffffff',
-                          border: isAccepted ? '1.5px solid #bae6fd' : isPending ? '1.5px solid #fed7aa' : '1px solid #e2e8f0',
-                          borderRadius: '16px',
-                          padding: '1.5rem',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 700 }}>
-                                Installment Application {inst.appId}
-                              </h3>
-                              <span
-                                style={{
-                                  fontSize: '0.78rem',
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  fontWeight: 700,
-                                  background: isAccepted ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
-                                  color: isAccepted ? '#16a34a' : isRejected ? '#dc2626' : '#b45309',
-                                }}
-                              >
-                                {isPending
-                                  ? '⏳ Under Admin Review (Pending CI)'
-                                  : inst.status === 'CI_ACCEPTED'
-                                    ? '✅ Accepted for CI'
-                                    : inst.status === 'COMPLETED'
-                                      ? '🎉 Approved & Active'
-                                      : 'Rejected'}
-                              </span>
+                          return (
+                            <div
+                              key={inst.id}
+                              onClick={() => setSelectedOrderDetail({ kind: 'installment', inst })}
+                              style={{
+                                background: '#ffffff',
+                                border: isAccepted ? '1.5px solid #bae6fd' : isPending ? '1.5px solid #fed7aa' : '1px solid #e2e8f0',
+                                borderRadius: '14px',
+                                padding: '1rem 1.25rem',
+                                boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                                cursor: 'pointer',
+                                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                  <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>{inst.appId}</span>
+                                  <span
+                                    style={{
+                                      fontSize: '0.74rem',
+                                      padding: '3px 9px',
+                                      borderRadius: '999px',
+                                      fontWeight: 700,
+                                      background: isAccepted ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
+                                      color: isAccepted ? '#16a34a' : isRejected ? '#dc2626' : '#b45309',
+                                    }}
+                                  >
+                                    {isPending
+                                      ? 'Pending CI'
+                                      : inst.status === 'CI_ACCEPTED'
+                                        ? 'CI Accepted'
+                                        : inst.status === 'COMPLETED'
+                                          ? 'Approved & Active'
+                                          : 'Rejected'}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', background: '#f0f9ff', padding: '3px 10px', borderRadius: '8px' }}>
+                                  {inst.term || 6}-Mo Installment
+                                </span>
+                              </div>
+
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.55rem' }}>
+                                <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{inst.item}</div>
+                                <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
+                                  ₱{fin.monthlyAmortization.toLocaleString('en-PH', { minimumFractionDigits: 2 })}/mo
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.78rem', color: '#64748b' }}>
+                                <span>Applied: {inst.date}</span>
+                                <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                              </div>
                             </div>
+                          );
+                        })}
+
+                        {/* Standard Store Orders (Compact Clickable Cards) */}
+                        {filteredOrdersForTab.map((order) => {
+                          const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
+                          const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
+                          const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
+                          const totalAmt = order.price || (order.hasDownpayment ? 32000 : 26500);
+
+                          return (
+                            <div
+                              key={order.id}
+                              onClick={() => setSelectedOrderDetail({ kind: 'order', order })}
+                              style={{
+                                background: '#ffffff',
+                                border: '1px solid #e2e8f0',
+                                borderRadius: '14px',
+                                padding: '1rem 1.25rem',
+                                boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                                cursor: 'pointer',
+                                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                  <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.98rem' }}>Order {order.orderNo}</span>
+                                  <span
+                                    style={{
+                                      fontSize: '0.74rem',
+                                      padding: '3px 9px',
+                                      borderRadius: '999px',
+                                      fontWeight: 700,
+                                      background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
+                                      color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
+                                    }}
+                                  >
+                                    {isOrderCompleted ? 'COMPLETED' : order.status}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', background: '#f8fafc', padding: '3px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                  {order.payment}
+                                </span>
+                              </div>
+
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.55rem' }}>
+                                <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.96rem' }}>{order.item}</div>
+                                <div style={{ fontWeight: 800, color: '#052e80', fontSize: '0.98rem' }}>
+                                  ₱{totalAmt.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.78rem', color: '#64748b' }}>
+                                <span>Placed: {order.date}</span>
+                                <span style={{ color: '#0284c7', fontWeight: 700 }}>View Details &rarr;</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                </div>
+              )}
+                  </>
+                );
+              })()}
+
+              {/* Order / Installment Details Modal */}
+              {selectedOrderDetail && (() => {
+                if (selectedOrderDetail.kind === 'installment') {
+                  const inst = selectedOrderDetail.inst;
+                  const fin = getInstallmentFinancials(inst);
+                  const isAccepted = inst.status === 'CI_ACCEPTED' || inst.status === 'COMPLETED';
+                  const isPending = inst.status === 'PENDING' || inst.status === 'REPENDING';
+                  const isRejected = inst.status === 'REJECTED';
+
+                  return (
+                    <div
+                      onClick={() => setSelectedOrderDetail(null)}
+                      style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ background: '#ffffff', borderRadius: '18px', maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem', boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)' }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.9rem', marginBottom: '1rem' }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 800 }}>
+                              Installment Application {inst.appId}
+                            </h3>
                             <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Applied: {inst.date}</span>
                           </div>
+                          <button type="button" onClick={() => setSelectedOrderDetail(null)} style={{ background: 'transparent', border: 'none', fontSize: '1.4rem', color: '#94a3b8', cursor: 'pointer' }}>&times;</button>
+                        </div>
 
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                          <span style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, background: isAccepted ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7', color: isAccepted ? '#16a34a' : isRejected ? '#dc2626' : '#b45309' }}>
+                            {isPending ? '⏳ Under Admin Review (Pending CI)' : inst.status === 'CI_ACCEPTED' ? '✅ Accepted for CI' : inst.status === 'COMPLETED' ? '🎉 Approved & Active' : 'Rejected'}
+                          </span>
+                          <span style={{ background: '#f1f5f9', color: '#334155', padding: '4px 12px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700 }}>
+                            {inst.term || 6}-Month Installment Plan
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
                           <div>
-                            <span
-                              style={{
-                                background: '#f1f5f9',
-                                color: '#334155',
-                                padding: '6px 14px',
-                                borderRadius: '8px',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                              }}
-                            >
-                              <i className="fa-solid fa-credit-card" style={{ color: '#0284c7' }}></i>
-                              {inst.term || 6}-Month Installment Plan
-                            </span>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Unit Requested</span>
+                            <p style={{ margin: '3px 0 0', fontWeight: 700, color: '#0f172a' }}>{inst.item}</p>
+                          </div>
+                          <div>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery / Installation Address</span>
+                            <p style={{ margin: '3px 0 0', color: '#334155', fontSize: '0.88rem' }}>{inst.location?.split('| COORDS:')[0].trim() || 'Address on file'}</p>
+                          </div>
+                          <div>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Monthly Due</span>
+                            <p style={{ margin: '3px 0 0', fontWeight: 700, color: '#0284c7' }}>₱{fin.monthlyAmortization.toLocaleString('en-PH', { minimumFractionDigits: 2 })} / mo</p>
                           </div>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
                           <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Unit Requested</span>
-                            <p style={{ margin: '4px 0 0', fontWeight: 700, color: '#0f172a' }}>{inst.item}</p>
+                            <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Contract Price</span>
+                            <span style={{ fontSize: '1rem', fontWeight: 800, color: '#052e80' }}>₱{fin.totalPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                           </div>
                           <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery / Installation Address</span>
-                            <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{inst.location?.split('| COORDS:')[0].trim() || 'Address on file'}</p>
+                            <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Downpayment (15%)</span>
+                            <span style={{ fontSize: '1rem', fontWeight: 700, color: '#16a34a' }}>₱{fin.downpayment.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                           </div>
                           <div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Monthly Due</span>
-                            <p style={{ margin: '4px 0 0', fontWeight: 700, color: '#0284c7', fontSize: '0.95rem' }}>
-                              ₱{fin.monthlyAmortization.toLocaleString('en-PH', { minimumFractionDigits: 2 })} / mo
-                            </p>
+                            <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Remaining Balance</span>
+                            <span style={{ fontSize: '1rem', fontWeight: 700, color: '#0284c7' }}>₱{fin.remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
                           </div>
                         </div>
 
-                        {/* Summary & Action Bar */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0', marginTop: '0.5rem' }}>
-                          <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
-                            <div>
-                              <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Contract Price</span>
-                              <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#052e80' }}>
-                                ₱{fin.totalPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Downpayment (15%)</span>
-                              <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#16a34a' }}>
-                                ₱{fin.downpayment.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Remaining Balance</span>
-                              <span style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0284c7' }}>
-                                ₱{fin.remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                generateInstallmentApplicationPdf({
-                                  appId: inst.appId,
-                                  fullName: userName || inst.name,
-                                  address: inst.location || '',
-                                  phone: userPhone || '',
-                                  email: userEmail || '',
-                                  employer: inst.employer || '',
-                                  income: inst.income || '',
-                                  acUnit: inst.item || '',
-                                  totalContractPrice: fin.totalPrice,
-                                  downpayment: fin.downpayment,
-                                  term: fin.term,
-                                  startDate: inst.date,
-                                });
-                              }}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                background: '#ffffff',
-                                color: '#052e80',
-                                border: '1.5px solid #cbd5e1',
-                                borderRadius: '8px',
-                                padding: '0.55rem 0.95rem',
-                                fontSize: '0.84rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <i className="fa-solid fa-file-pdf" style={{ color: '#dc2626' }}></i> Application Form (PDF)
-                            </button>
-
-                            {isAccepted && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  changeTab('tab-myacs');
-                                  setSelectedInstallmentDetails({ inst, fin });
-                                }}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  background: '#0284c7',
-                                  color: '#ffffff',
-                                  border: 'none',
-                                  borderRadius: '8px',
-                                  padding: '0.55rem 1.1rem',
-                                  fontSize: '0.84rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  boxShadow: '0 2px 6px rgba(2, 132, 199, 0.25)',
-                                }}
-                              >
-                                <i className="fa-solid fa-fan"></i>
-                                View in My AC Units &rarr;
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Status Message Banner */}
                         {isPending && (
-                          <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <i className="fa-solid fa-clock-rotate-left" style={{ color: '#d97706', fontSize: '1.2rem', flexShrink: 0 }}></i>
-                            <div>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#92400e', display: 'block' }}>
-                                Under Admin Review &amp; Credit Investigation (CI)
-                              </span>
-                              <span style={{ fontSize: '0.8rem', color: '#b45309' }}>
-                                Your application is submitted and awaiting review by the FrostTech Admin team. Once accepted, this unit will automatically transfer to your <strong>My AC Units</strong> tab for installment payments and scheduling.
-                              </span>
-                            </div>
+                          <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1rem', fontSize: '0.82rem', color: '#92400e' }}>
+                            <strong>Under Admin Review &amp; Credit Investigation (CI):</strong> Once accepted, this unit will automatically transfer to your <strong>My AC Units</strong> tab for installment payments and scheduling.
                           </div>
                         )}
 
                         {isAccepted && (
-                          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <i className="fa-solid fa-circle-check" style={{ color: '#16a34a', fontSize: '1.2rem', flexShrink: 0 }}></i>
-                              <div>
-                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#15803d', display: 'block' }}>
-                                  Application Accepted by Admin! Moved to My AC Units
-                                </span>
-                                <span style={{ fontSize: '0.8rem', color: '#166534' }}>
-                                  This unit is now accessible under your <strong>My AC Units</strong> tab. You can view the payment ledger and submit your monthly GCash reference number.
-                                </span>
-                              </div>
-                            </div>
+                          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1rem', fontSize: '0.82rem', color: '#166534' }}>
+                            <strong>Application Accepted!</strong> This unit is accessible under your <strong>My AC Units</strong> tab to view the payment ledger and submit monthly GCash references.
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              generateInstallmentApplicationPdf({
+                                appId: inst.appId,
+                                fullName: userName || inst.name,
+                                address: inst.location || '',
+                                phone: userPhone || '',
+                                email: userEmail || '',
+                                employer: inst.employer || '',
+                                income: inst.income || '',
+                                acUnit: inst.item || '',
+                                totalContractPrice: fin.totalPrice,
+                                downpayment: fin.downpayment,
+                                term: fin.term,
+                                startDate: inst.date,
+                              });
+                            }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#ffffff', color: '#052e80', border: '1.5px solid #cbd5e1', borderRadius: '8px', padding: '0.55rem 0.95rem', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            <i className="fa-solid fa-file-pdf" style={{ color: '#dc2626' }}></i> Application Form (PDF)
+                          </button>
+                          {isAccepted && (
                             <button
                               type="button"
                               onClick={() => {
+                                setSelectedOrderDetail(null);
                                 changeTab('tab-myacs');
                                 setSelectedInstallmentDetails({ inst, fin });
                               }}
-                              style={{
-                                background: '#15803d',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 12px',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                              }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#0284c7', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '0.55rem 1.1rem', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
                             >
-                              Pay / View Ledger &rarr;
+                              <i className="fa-solid fa-fan"></i> Pay / View Ledger &rarr;
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  );
+                }
 
-                  {/* Standard Store Orders */}
-                  {filteredOrdersForTab
-                    .map((order) => {
-                      const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
-                      const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
-                      const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
-                      const isCashOnArrival = order.payment?.toLowerCase().includes('cash');
-                      const isPaid = order.hasDownpayment || isOrderCompleted;
+                const order = selectedOrderDetail.order;
+                const dispatchItem = dispatch.find((d) => (d.notes && d.notes.includes(order.orderNo)) || d.item === order.item);
+                const isDispatchCompleted = dispatchItem?.status?.toUpperCase() === 'COMPLETED';
+                const isOrderCompleted = order.status?.toLowerCase() === 'completed' || isDispatchCompleted;
+                const isCashOnArrival = order.payment?.toLowerCase().includes('cash');
+                const isPaid = order.hasDownpayment || isOrderCompleted;
 
-                      return (
-                        <div
-                          key={order.id}
-                          style={{
-                            background: '#ffffff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: '16px',
-                            padding: '1.5rem',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 700 }}>
-                                  Order {order.orderNo}
-                                </h3>
-                                <span
-                                  style={{
-                                    fontSize: '0.78rem',
-                                    padding: '4px 10px',
-                                    borderRadius: '999px',
-                                    fontWeight: 700,
-                                    background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe',
-                                    color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7',
-                                  }}
-                                >
-                                  {isOrderCompleted ? 'COMPLETED' : order.status}
-                                </span>
-                              </div>
-                              <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Placed: {order.date}</span>
-                            </div>
+                return (
+                  <div
+                    onClick={() => setSelectedOrderDetail(null)}
+                    style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ background: '#ffffff', borderRadius: '18px', maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem', boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.9rem', marginBottom: '1rem' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 800 }}>Order {order.orderNo}</h3>
+                          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Date Placed: {order.date}</span>
+                        </div>
+                        <button type="button" onClick={() => setSelectedOrderDetail(null)} style={{ background: 'transparent', border: 'none', fontSize: '1.4rem', color: '#94a3b8', cursor: 'pointer' }}>&times;</button>
+                      </div>
 
-                            {/* Payment status badge */}
-                            <div>
-                              {isPaid ? (
-                                <span style={{ background: '#dcfce7', color: '#16a34a', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                  <i className="fa-solid fa-check-circle" style={{ marginRight: '6px' }}></i>
-                                  {isCashOnArrival && isOrderCompleted ? 'Paid on Delivery' : isOrderCompleted ? 'Payment Settled' : 'Downpayment Verified'}
-                                </span>
-                              ) : isCashOnArrival ? (
-                                <span style={{ background: '#fef3c7', color: '#b45309', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                  <i className="fa-solid fa-money-bill-wave" style={{ marginRight: '6px' }}></i> Pay on Delivery (Cash on Arrival)
-                                </span>
-                              ) : (
-                                <span style={{ background: '#fee2e2', color: '#dc2626', padding: '6px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700 }}>
-                                  <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '6px' }}></i> Pending Payment
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                        <span style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, background: order.status === 'Cancelled' ? '#fee2e2' : isOrderCompleted ? '#dcfce7' : '#e0f2fe', color: order.status === 'Cancelled' ? '#dc2626' : isOrderCompleted ? '#16a34a' : '#0284c7' }}>
+                          {isOrderCompleted ? 'COMPLETED' : order.status}
+                        </span>
+                        <span style={{ background: isPaid ? '#dcfce7' : isCashOnArrival ? '#fef3c7' : '#fee2e2', color: isPaid ? '#16a34a' : isCashOnArrival ? '#b45309' : '#dc2626', padding: '4px 12px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700 }}>
+                          {isPaid ? (isCashOnArrival && isOrderCompleted ? 'Paid on Delivery' : isOrderCompleted ? 'Payment Settled' : 'Downpayment Verified') : isCashOnArrival ? 'Pay on Delivery (Cash on Arrival)' : 'Pending Payment'}
+                        </span>
+                      </div>
 
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-                            <div>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Item</span>
-                              <p style={{ margin: '4px 0 0', fontWeight: 600, color: '#0f172a' }}>{order.item}</p>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery Location</span>
-                              <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.location?.split('| COORDS:')[0].trim()}</p>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Payment Mode</span>
-                              <p style={{ margin: '4px 0 0', color: '#334155', fontSize: '0.9rem' }}>{order.payment}</p>
-                            </div>
-                          </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+                        <div>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>AC Item</span>
+                          <p style={{ margin: '3px 0 0', fontWeight: 700, color: '#0f172a' }}>{order.item}</p>
+                        </div>
+                        <div>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Delivery Location</span>
+                          <p style={{ margin: '3px 0 0', color: '#334155', fontSize: '0.88rem' }}>{order.location?.split('| COORDS:')[0].trim()}</p>
+                        </div>
+                        <div>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Payment Mode</span>
+                          <p style={{ margin: '3px 0 0', color: '#334155', fontSize: '0.88rem' }}>{order.payment}</p>
+                        </div>
+                      </div>
 
-                          {/* Order Total & Official Receipt Button */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0', marginTop: '0.5rem' }}>
-                            <div>
-                              <span style={{ fontSize: '0.74rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Total Amount</span>
-                              <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#052e80' }}>
-                                ₱{(order.price || (order.hasDownpayment ? 32000 : 26500)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => openOrderReceipt(order)}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                background: '#e0f2fe',
-                                color: '#0369a1',
-                                border: '1px solid #bae6fd',
-                                borderRadius: '8px',
-                                padding: '0.45rem 0.95rem',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                transition: 'all 0.2s',
-                                boxShadow: '0 1px 3px rgba(2, 132, 199, 0.08)',
-                              }}
-                            >
-                              <i className="fa-solid fa-receipt" style={{ color: '#0284c7' }}></i>
-                              View / Print Official Receipt
-                            </button>
-                          </div>
-
-                          {/* Cancelled notice */}
-                          {order.status === 'Cancelled' && (
-                            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '0.85rem 1rem', color: '#b91c1c', fontSize: '0.88rem' }}>
-                              <i className="fa-solid fa-circle-xmark" style={{ marginRight: '6px' }}></i>
-                              This order was cancelled.
-                            </div>
-                          )}
-
-                          {/* Dispatch / Delivery status info */}
-                          {dispatchItem && (
-                            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <i className="fa-solid fa-truck-ramp-box" style={{ color: '#16a34a', fontSize: '1.2rem' }}></i>
-                              <div>
-                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#15803d' }}>
-                                  Dispatch Status: {dispatchItem.status}
-                                </span>
-                                {dispatchItem.scheduledDate && (
-                                  <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#166534' }}>
-                                    Scheduled Delivery Date: <strong>{dispatchItem.scheduledDate}</strong>
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {isOrderSuccessful(order) && (
-                            <div style={{ marginTop: '0.9rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                                {isOrderAutoArchived(order)
-                                  ? 'Auto-archived (completed over 3 days ago)'
-                                  : 'Completed order (auto-archives after 3 days)'}
-                              </span>
-                              {!isOrderAutoArchived(order) && (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleManualArchiveOrder(order.id)}
-                                  style={{
-                                    padding: '0.4rem 0.85rem',
-                                    borderRadius: '8px',
-                                    border: '1px solid #cbd5e1',
-                                    background: '#f8fafc',
-                                    color: '#334155',
-                                    fontWeight: 600,
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '5px',
-                                  }}
-                                >
-                                  <i className="fa-solid fa-box-archive"></i>
-                                  {manualArchivedOrderIds.includes(order.id) ? 'Restore to Active' : 'Archive Order'}
-                                </button>
-                              )}
+                      {dispatchItem && (
+                        <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1rem', fontSize: '0.84rem', color: '#15803d' }}>
+                          <strong>Dispatch Status: {dispatchItem.status}</strong>
+                          {dispatchItem.scheduledDate && (
+                            <div style={{ marginTop: '2px', fontSize: '0.8rem', color: '#166534' }}>
+                              Scheduled Delivery Date: <strong>{dispatchItem.scheduledDate}</strong>
                             </div>
                           )}
                         </div>
-                      );
-                    })}
-                </div>
-              )}
-                  </>
+                      )}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <div>
+                          <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Total Amount</span>
+                          <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#052e80' }}>
+                            ₱{(order.price || (order.hasDownpayment ? 32000 : 26500)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          {isOrderSuccessful(order) && !isOrderAutoArchived(order) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                toggleManualArchiveOrder(order.id);
+                                setSelectedOrderDetail(null);
+                              }}
+                              style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}
+                            >
+                              {manualArchivedOrderIds.includes(order.id) ? 'Restore to Active' : 'Archive Order'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedOrderDetail(null);
+                              openOrderReceipt(order);
+                            }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#0284c7', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '0.5rem 1rem', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            <i className="fa-solid fa-receipt"></i> View / Print Official Receipt
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 );
               })()}
             </div>
