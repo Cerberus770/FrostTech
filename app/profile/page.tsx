@@ -690,8 +690,8 @@ export default function ProfilePage() {
 
   // Multi-AC Service request: open upfront payment modal (Half or Full Payment)
   const handleRequestServiceForSelected = () => {
-    if (selectedAcIds.length === 0) {
-      showAlert({ title: 'Select AC Unit', message: 'Please check at least one AC unit to request service.', type: 'warning' });
+    if (registeredACs.length === 0) {
+      showAlert({ title: 'No AC Units Found', message: 'Please add or register an AC unit first before requesting service.', type: 'warning' });
       return;
     }
     setServicePaymentRef('');
@@ -701,6 +701,10 @@ export default function ProfilePage() {
 
   // Submit Service Request with Upfront GCash Payment
   const handleConfirmServiceRequestWithPayment = async () => {
+    if (selectedAcIds.length === 0) {
+      showAlert({ title: 'Select AC Unit', message: 'Please select at least one AC unit to request service.', type: 'warning' });
+      return;
+    }
     if (!servicePaymentRef.trim()) {
       showAlert({ title: 'Reference Number Required', message: 'Please enter your GCash reference number to complete your service request booking.', type: 'warning' });
       return;
@@ -5098,6 +5102,93 @@ export default function ProfilePage() {
             </div>
 
             <div style={{ padding: '1.5rem' }}>
+              {/* Step 1: Select AC Units */}
+              <div style={{ marginBottom: '1.15rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
+                    1. Select AC Unit(s) ({selectedAcIds.length} selected)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllAcs}
+                    style={{ background: 'transparent', border: 'none', color: '#0284c7', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    {selectedAcIds.length === registeredACs.length ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '160px', overflowY: 'auto', padding: '0.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px' }}>
+                  {registeredACs.map((ac) => {
+                    const checked = selectedAcIds.includes(ac.id);
+                    return (
+                      <label
+                        key={ac.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '0.5rem 0.65rem',
+                          borderRadius: '8px',
+                          background: checked ? '#eff6ff' : '#ffffff',
+                          border: checked ? '1px solid #7dd3fc' : '1px solid #e2e8f0',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAcSelect(ac.id)}
+                            style={{ width: '16px', height: '16px', accentColor: '#0284c7' }}
+                          />
+                          {ac.brandModel}
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
+                          {ac.acType} &bull; {ac.horsepower}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Choose Service */}
+              <div style={{ marginBottom: '1.15rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.45rem' }}>
+                  2. Choose Service
+                </label>
+                <select
+                  value={selectedService}
+                  onChange={(e) => setSelectedService(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.6rem 0.85rem',
+                    borderRadius: '10px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#0f172a',
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    outline: 'none',
+                  }}
+                >
+                  {servicePrices.length > 0 ? (
+                    servicePrices.map((sp) => (
+                      <option key={sp.id}>{`${sp.name} (₱${Number(sp.price).toLocaleString()})`}</option>
+                    ))
+                  ) : (
+                    <>
+                      <option>Regular Cleaning (₱900)</option>
+                      <option>Deep Chemical Cleaning (₱1,500)</option>
+                      <option>AC Diagnostic &amp; Repair (₱1,200)</option>
+                      <option>AC Relocation &amp; Re-installation (₱2,500)</option>
+                      <option>Routine Maintenance Inspection (₱800)</option>
+                      <option>Freon Recharge / Gas Top-up (₱1,800)</option>
+                    </>
+                  )}
+                </select>
+              </div>
+
               {/* Order Summary */}
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', marginBottom: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
